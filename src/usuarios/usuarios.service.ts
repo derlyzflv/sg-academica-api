@@ -1,7 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateUsuarioDto } from './dto/create-usuario.dto.js';
+import { CreatePostulanteDto } from './dto/create-postulante.dto.js';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { EstadoUsuario, Rol } from '../generated/prisma/enums.js';
 import * as bcrypt from 'bcryptjs';
 
 @Injectable()
@@ -13,6 +15,25 @@ export class UsuariosService {
     return await this.prisma.usuario.create({
       data: { ...createUsuarioDto, password: passwordHash },
       select: { id: true, email: true, rol: true, nombre_completo: true },
+    });
+  }
+
+  async createPostulante(createPostulanteDto: CreatePostulanteDto) {
+    const passwordHash = await bcrypt.hash(createPostulanteDto.password, 10);
+    return await this.prisma.usuario.create({
+      data: {
+        ...createPostulanteDto,
+        password: passwordHash,
+        rol: Rol.ESTUDIANTE,
+        estado_operativo: EstadoUsuario.PENDIENTE,
+      },
+      select: {
+        id: true,
+        email: true,
+        rol: true,
+        nombre_completo: true,
+        estado_operativo: true,
+      },
     });
   }
 

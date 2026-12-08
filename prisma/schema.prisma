@@ -1,0 +1,86 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Rol {
+  ADMINISTRADOR
+  RECEPCIONISTA
+  DOCENTE
+  ESTUDIANTE
+}
+
+enum EstadoUsuario {
+  PENDIENTE
+  ACTIVO
+  SUSPENDIDO_MORA
+  INACTIVO
+}
+
+model Usuario {
+  id              Int  @id @default(autoincrement())
+  rol             Rol
+  id_aprobado_por Int?
+
+  email               String        @unique
+  password            String
+  nombres             String
+  apellidos           String
+  documento_identidad String        @unique
+  telefono            String?
+  estado_operativo    EstadoUsuario @default(PENDIENTE)
+
+  fecha_creacion   DateTime  @default(now())
+  fecha_aprobacion DateTime?
+
+  estudiante Estudiante?
+  docente    Docente?
+
+  aprobado_por          Usuario?  @relation("AprobacionPostulante", fields: [id_aprobado_por], references: [id])
+  postulantes_aprobados Usuario[] @relation("AprobacionPostulante")
+
+  @@map("usuarios")
+}
+
+model Estudiante {
+  id               Int    @id
+  id_tutor         Int
+  codigo_matricula String @unique
+
+  usuario Usuario @relation(fields: [id], references: [id])
+  tutor   Tutor   @relation(fields: [id_tutor], references: [id])
+
+  @@map("estudiantes")
+}
+
+model Docente {
+  id                 Int      @id
+  especialidad       String
+  fecha_contratacion DateTime
+
+  usuario Usuario @relation(fields: [id], references: [id])
+
+  @@map("docentes")
+}
+
+model Tutor {
+  id                  Int     @id @default(autoincrement())
+  nombres             String
+  apellidos           String
+  documento_identidad String  @unique
+  telefono            String?
+  email               String?
+
+  estudiantes Estudiante[]
+
+  @@map("tutores")
+}

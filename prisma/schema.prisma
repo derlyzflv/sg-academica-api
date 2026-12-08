@@ -54,8 +54,9 @@ model Estudiante {
   id_tutor         Int
   codigo_matricula String @unique
 
-  usuario Usuario @relation(fields: [id], references: [id])
-  tutor   Tutor   @relation(fields: [id_tutor], references: [id])
+  usuario    Usuario     @relation(fields: [id], references: [id])
+  tutor      Tutor       @relation(fields: [id_tutor], references: [id])
+  matriculas Matricula[]
 
   @@map("estudiantes")
 }
@@ -77,4 +78,31 @@ model Tutor {
   estudiantes Estudiante[]
 
   @@map("tutores")
+}
+
+model Periodo {
+  id              Int      @id @default(autoincrement())
+  nombre          String
+  fecha_inicio    DateTime @db.Date
+  fecha_fin       DateTime @db.Date
+  limite_creditos Int
+  estado          Boolean  @default(true)
+
+  matriculas Matricula[]
+
+  @@map("periodos")
+}
+
+model Matricula {
+  id              Int      @id @default(autoincrement())
+  id_estudiante   Int
+  id_periodo      Int
+  fecha_matricula DateTime @default(now())
+  estado          Boolean  @default(true)
+
+  estudiante Estudiante @relation(fields: [id_estudiante], references: [id])
+  periodo    Periodo    @relation(fields: [id_periodo], references: [id])
+
+  @@unique([id_estudiante, id_periodo])
+  @@map("matriculas")
 }

@@ -7,5 +7,6 @@ import { UsuariosModule } from '../usuarios/usuarios.module.js';
   imports: [UsuariosModule, TutoresModule],
   controllers: [EstudiantesController],
   providers: [EstudiantesService],
+  exports: [EstudiantesService],
 })
 export class EstudiantesModule { }

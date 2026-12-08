@@ -8,6 +8,8 @@ import { UsuariosModule } from './usuarios/usuarios.module.js';
 import { EstudiantesModule } from './estudiantes/estudiantes.module.js';
 import { TutoresModule } from './tutores/tutores.module.js';
 import { DocentesModule } from './docentes/docentes.module.js';
+import { PeriodosModule } from './periodos/periodos.module.js';
+import { MatriculasModule } from './matriculas/matriculas.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -32,6 +34,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     TutoresModule,
 
     DocentesModule,
+
+    PeriodosModule,
+
+    MatriculasModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -87,7 +87,8 @@ export class EstudiantesService {
       include: estudianteInclude,
     });
     if (!estudiante) {
-      throw new NotFoundException(`El estudiante con id ${id} no existe`);
+      throw new NotFoundException(`El id ${id} no corresponde a un estudiante`);
+      // throw new NotFoundException(`El estudiante con id ${id} no existe`);
     }
     return estudiante;
   }

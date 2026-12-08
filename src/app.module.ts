@@ -7,6 +7,7 @@ import { ConfigModule } from '@nestjs/config';
 import { UsuariosModule } from './usuarios/usuarios.module.js';
 import { EstudiantesModule } from './estudiantes/estudiantes.module.js';
 import { TutoresModule } from './tutores/tutores.module.js';
+import { DocentesModule } from './docentes/docentes.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -29,6 +30,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     EstudiantesModule,
 
     TutoresModule,
+
+    DocentesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

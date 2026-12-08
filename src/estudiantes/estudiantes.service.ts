@@ -8,6 +8,7 @@ import { UpdateEstudianteDto } from './dto/update-estudiante.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TutoresService } from '../tutores/tutores.service.js';
 import { Rol } from '../generated/prisma/enums.js';
+import { UsuariosService } from '../usuarios/usuarios.service.js';
 
 const estudianteInclude = {
   usuario: {
@@ -20,6 +21,7 @@ const estudianteInclude = {
 export class EstudiantesService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly usuariosService: UsuariosService,
     private readonly tutoresService: TutoresService,
   ) { }
 
@@ -32,9 +34,8 @@ export class EstudiantesService {
     const { id, tutor } = createEstudianteDto;
     const codigo_matricula =
       createEstudianteDto.codigo_matricula ?? this.generarCodigoMatricula(id);
-    const usuario = await this.prisma.usuario.findFirst({
-      where: { id, fecha_eliminacion: null },
-    });
+
+    const usuario = await this.usuariosService.findOne(id);
     if (!usuario) {
       throw new NotFoundException(`El usuario con id ${id} no existe`);
     }

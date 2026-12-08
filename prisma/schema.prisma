@@ -31,16 +31,14 @@ model Usuario {
   rol             Rol
   id_aprobado_por Int?
 
-  email               String        @unique
-  password            String
-  nombres             String
-  apellidos           String
-  documento_identidad String        @unique
-  telefono            String?
-  estado_operativo    EstadoUsuario @default(PENDIENTE)
+  email            String        @unique
+  password         String
+  nombre_completo  String
+  estado_operativo EstadoUsuario @default(PENDIENTE)
 
-  fecha_creacion   DateTime  @default(now())
-  fecha_aprobacion DateTime?
+  fecha_creacion    DateTime  @default(now())
+  fecha_aprobacion  DateTime?
+  fecha_eliminacion DateTime?
 
   estudiante Estudiante?
   docente    Docente?
@@ -73,12 +71,8 @@ model Docente {
 }
 
 model Tutor {
-  id                  Int     @id @default(autoincrement())
-  nombres             String
-  apellidos           String
-  documento_identidad String  @unique
-  telefono            String?
-  email               String?
+  id              Int    @id @default(autoincrement())
+  nombre_completo String
 
   estudiantes Estudiante[]
 

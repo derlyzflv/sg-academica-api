@@ -26,6 +26,32 @@ enum EstadoUsuario {
   INACTIVO
 }
 
+enum ConceptoObligacion {
+  MATRICULA
+  INSCRIPCION
+  MENSUALIDAD
+  OTRO
+}
+
+enum EstadoObligacion {
+  PENDIENTE
+  PAGADO
+  VENCIDO
+  ANULADO
+}
+
+enum MetodoPago {
+  PASARELA
+  EFECTIVO
+  TRANSFERENCIA
+}
+
+enum EstadoValidacionPago {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+}
+
 model Usuario {
   id              Int  @id @default(autoincrement())
   rol             Rol
@@ -45,6 +71,7 @@ model Usuario {
 
   aprobado_por          Usuario?  @relation("AprobacionPostulante", fields: [id_aprobado_por], references: [id])
   postulantes_aprobados Usuario[] @relation("AprobacionPostulante")
+  pagos_validados       Pago[]
 
   @@map("usuarios")
 }
@@ -54,9 +81,10 @@ model Estudiante {
   id_tutor         Int
   codigo_matricula String @unique
 
-  usuario    Usuario     @relation(fields: [id], references: [id])
-  tutor      Tutor       @relation(fields: [id_tutor], references: [id])
-  matriculas Matricula[]
+  usuario      Usuario      @relation(fields: [id], references: [id])
+  tutor        Tutor        @relation(fields: [id_tutor], references: [id])
+  matriculas   Matricula[]
+  obligaciones Obligacion[]
 
   @@map("estudiantes")
 }
@@ -105,4 +133,37 @@ model Matricula {
 
   @@unique([id_estudiante, id_periodo])
   @@map("matriculas")
+}
+
+model Obligacion {
+  id                Int                @id @default(autoincrement())
+  id_estudiante     Int
+  concepto          ConceptoObligacion
+  descripcion       String
+  monto             Decimal            @db.Decimal(10, 2)
+  fecha_emision     DateTime           @default(now()) @db.Date
+  fecha_vencimiento DateTime           @db.Date
+  estado            EstadoObligacion   @default(PENDIENTE)
+
+  estudiante Estudiante @relation(fields: [id_estudiante], references: [id])
+  pago       Pago?
+
+  @@map("obligaciones")
+}
+
+model Pago {
+  id                Int                  @id @default(autoincrement())
+  id_obligacion     Int                  @unique
+  monto             Decimal              @db.Decimal(10, 2)
+  metodo_pago       MetodoPago
+  estado_validacion EstadoValidacionPago @default(PENDIENTE)
+  fecha_pago        DateTime             @default(now())
+  id_validado_por   Int?
+  fecha_validacion  DateTime?
+  referencia        String?
+
+  obligacion   Obligacion @relation(fields: [id_obligacion], references: [id])
+  validado_por Usuario?   @relation(fields: [id_validado_por], references: [id])
+
+  @@map("pagos")
 }

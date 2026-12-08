@@ -49,14 +49,14 @@ export class UsuariosService {
   }
 
   async findOne(id: number) {
-    const usuario = await this.prisma.usuario.findUnique({ where: { id } });
-    if (!usuario) {
-      throw new NotFoundException('el usuario con este id no existe');
-    }
-    return this.prisma.usuario.findUnique({
+    const usuario = await this.prisma.usuario.findUnique({
       where: { id },
       omit: { password: true, fecha_eliminacion: true },
     });
+    if (!usuario) {
+      throw new NotFoundException('el usuario con este id no existe');
+    }
+    return usuario;
   }
 
   async findByEmail(email: string) {

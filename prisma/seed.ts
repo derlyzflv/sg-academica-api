@@ -1,7 +1,14 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
-import { EstadoUsuario, Rol } from '../src/generated/prisma/enums.js';
+import {
+  ConceptoObligacion,
+  EstadoObligacion,
+  EstadoUsuario,
+  EstadoValidacionPago,
+  MetodoPago,
+  Rol,
+} from '../src/generated/prisma/enums.js';
 import bcrypt from 'bcryptjs';
 
 const adapter = new PrismaPg({
@@ -97,12 +104,98 @@ async function main() {
     },
   });
 
+  // 5. Periodos
+  const periodos = [
+    {
+      id: 1,
+      nombre: '2026-I',
+      fecha_inicio: new Date('2026-03-01T00:00:00.000Z'),
+      fecha_fin: new Date('2026-07-15T00:00:00.000Z'),
+      limite_creditos: 22,
+      estado: false,
+    },
+    {
+      id: 2,
+      nombre: '2026-II',
+      fecha_inicio: new Date('2026-08-01T00:00:00.000Z'),
+      fecha_fin: new Date('2026-12-15T00:00:00.000Z'),
+      limite_creditos: 22,
+      estado: true,
+    },
+  ];
+
+  for (const p of periodos) {
+    await prisma.periodo.upsert({
+      where: { id: p.id },
+      update: {},
+      create: p,
+    });
+  }
+
+  // 6. Matrículas
+  await prisma.matricula.upsert({
+    where: { id: 1 },
+    update: {},
+    create: {
+      id: 1,
+      id_estudiante: 3,
+      id_periodo: 2,
+      fecha_matricula: new Date('2026-12-08T22:02:09.929Z'),
+      estado: true,
+    },
+  });
+
+  // 7. Obligaciones
+  await prisma.obligacion.upsert({
+    where: { id: 1 },
+    update: {},
+    create: {
+      id: 1,
+      id_estudiante: 3,
+      concepto: ConceptoObligacion.MATRICULA,
+      descripcion: 'Matricula 2026-I',
+      monto: 350.0,
+      fecha_emision: new Date('2026-02-28T00:00:00.000Z'),
+      fecha_vencimiento: new Date('2026-03-15T00:00:00.000Z'),
+      estado: EstadoObligacion.PAGADO,
+    },
+  });
+
+  // 8. Pagos
+  await prisma.pago.upsert({
+    where: { id: 1 },
+    update: {},
+    create: {
+      id: 1,
+      id_obligacion: 1,
+      monto: 350.0,
+      metodo_pago: MetodoPago.PASARELA,
+      estado_validacion: EstadoValidacionPago.APROBADO,
+      fecha_pago: new Date('2026-12-09T02:11:52.540Z'),
+      id_validado_por: 1,
+      fecha_validacion: new Date('2026-12-09T02:13:17.229Z'),
+      referencia: 'OP-987654321',
+    },
+  });
+
   // Sincronizar secuencias autoincrement en PostgreSQL
   await prisma.$executeRawUnsafe(
     `SELECT setval(pg_get_serial_sequence('usuarios', 'id'), COALESCE((SELECT MAX(id) FROM usuarios), 1));`,
   );
   await prisma.$executeRawUnsafe(
     `SELECT setval(pg_get_serial_sequence('tutores', 'id'), COALESCE((SELECT MAX(id) FROM tutores), 1));`,
+  );
+  await prisma.$executeRawUnsafe(
+    `SELECT setval(pg_get_serial_sequence('periodos', 'id'), COALESCE((SELECT MAX(id) FROM periodos), 1));`,
+  );
+  await prisma.$executeRawUnsafe(
+    `SELECT setval(pg_get_serial_sequence('matriculas', 'id'), COALESCE((SELECT MAX(id) FROM matriculas), 1));`,
+  );
+  await prisma.$executeRawUnsafe(
+    `SELECT setval(pg_get_serial_sequence('obligaciones', 'id'), COALESCE((SELECT MAX(id) FROM obligaciones), 1));`,
+  );
+  await prisma.$executeRawUnsafe(
+    `SELECT setval(pg_get_serial_sequence('pagos', 'id'), COALESCE((SELECT MAX(id) FROM pagos), 1));`,
   );
 
   console.log('Seed completado correctamente.');

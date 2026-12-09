@@ -55,9 +55,12 @@ export const postulanteSelect = {
 export class UsuariosService {
   constructor(private readonly prisma: PrismaService) { }
 
-  async create(createUsuarioDto: CreateUsuarioDto) {
+  async create(
+    createUsuarioDto: CreateUsuarioDto,
+    tx: Prisma.TransactionClient = this.prisma,
+  ) {
     const passwordHash = await bcrypt.hash(createUsuarioDto.password, 10);
-    return await this.prisma.usuario.create({
+    return await tx.usuario.create({
       data: { ...createUsuarioDto, password: passwordHash },
       select: { id: true, email: true, rol: true, nombre_completo: true },
     });

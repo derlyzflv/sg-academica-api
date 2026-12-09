@@ -13,6 +13,7 @@ import { MatriculasModule } from './matriculas/matriculas.module.js';
 import { ObligacionesModule } from './obligaciones/obligaciones.module.js';
 import { PagosModule } from './pagos/pagos.module.js';
 import { PostulantesModule } from './postulantes/postulantes.module.js';
+import { AuthModule } from './auth/auth.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -47,6 +48,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PagosModule,
 
     PostulantesModule,
+
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [AppService],

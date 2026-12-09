@@ -6,6 +6,7 @@ import {
 import { CreateDocenteDto } from './dto/create-docente.dto.js';
 import { UpdateDocenteDto } from './dto/update-docente.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { UsuariosService } from '../usuarios/usuarios.service.js';
 import { Rol } from '../generated/prisma/enums.js';
 
@@ -49,6 +50,19 @@ export class DocentesService {
         usuario: { connect: { id } },
       },
       include: docenteInclude,
+    });
+  }
+
+  async createRegistro(
+    data: { id: number; especialidad: string; fecha_contratacion: string },
+    tx: Prisma.TransactionClient = this.prisma,
+  ) {
+    return await tx.docente.create({
+      data: {
+        especialidad: data.especialidad,
+        fecha_contratacion: new Date(data.fecha_contratacion),
+        usuario: { connect: { id: data.id } },
+      },
     });
   }
 

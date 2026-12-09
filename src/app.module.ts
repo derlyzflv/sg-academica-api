@@ -4,6 +4,16 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ConfigModule } from '@nestjs/config';
+import { UsuariosModule } from './usuarios/usuarios.module.js';
+import { EstudiantesModule } from './estudiantes/estudiantes.module.js';
+import { TutoresModule } from './tutores/tutores.module.js';
+import { DocentesModule } from './docentes/docentes.module.js';
+import { PeriodosModule } from './periodos/periodos.module.js';
+import { MatriculasModule } from './matriculas/matriculas.module.js';
+import { ObligacionesModule } from './obligaciones/obligaciones.module.js';
+import { PagosModule } from './pagos/pagos.module.js';
+import { PostulantesModule } from './postulantes/postulantes.module.js';
+import { AuthModule } from './auth/auth.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -20,8 +30,28 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
 
     PrismaModule,
+
+    UsuariosModule,
+
+    EstudiantesModule,
+
+    TutoresModule,
+
+    DocentesModule,
+
+    PeriodosModule,
+
+    MatriculasModule,
+
+    ObligacionesModule,
+
+    PagosModule,
+
+    PostulantesModule,
+
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule { }
+export class AppModule {}

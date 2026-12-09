@@ -6,8 +6,12 @@ import {
 import { CreateObligacionDto } from './dto/create-obligacion.dto.js';
 import { UpdateObligacionDto } from './dto/update-obligacion.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { EstudiantesService } from '../estudiantes/estudiantes.service.js';
-import { EstadoObligacion } from '../generated/prisma/enums.js';
+import {
+  ConceptoObligacion,
+  EstadoObligacion,
+} from '../generated/prisma/enums.js';
 
 const obligacionInclude = {
   estudiante: {
@@ -65,8 +69,29 @@ export class ObligacionesService {
     return await this.prisma.obligacion.create({
       data: {
         ...data,
-        ...(data.fecha_emision !== undefined && { fecha_emision: fechaEmisionDate }),
+        ...(data.fecha_emision !== undefined && {
+          fecha_emision: fechaEmisionDate,
+        }),
         fecha_vencimiento: fechaVencimientoDate,
+      },
+      include: obligacionInclude,
+    });
+  }
+
+  async createPostulante(
+    data: {
+      id_estudiante: number;
+      descripcion: string;
+      monto: number;
+      fecha_emision: Date;
+      fecha_vencimiento: Date;
+    },
+    tx: Prisma.TransactionClient = this.prisma,
+  ) {
+    return await tx.obligacion.create({
+      data: {
+        ...data,
+        concepto: ConceptoObligacion.MATRICULA,
       },
       include: obligacionInclude,
     });

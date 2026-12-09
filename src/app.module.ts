@@ -12,6 +12,7 @@ import { PeriodosModule } from './periodos/periodos.module.js';
 import { MatriculasModule } from './matriculas/matriculas.module.js';
 import { ObligacionesModule } from './obligaciones/obligaciones.module.js';
 import { PagosModule } from './pagos/pagos.module.js';
+import { PostulantesModule } from './postulantes/postulantes.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -44,8 +45,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ObligacionesModule,
 
     PagosModule,
+
+    PostulantesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule { }
+export class AppModule {}

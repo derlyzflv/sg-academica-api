@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -45,6 +46,17 @@ export class PeriodosService {
     });
     if (!periodo) {
       throw new NotFoundException(`El periodo con id ${id} no existe`);
+    }
+    return periodo;
+  }
+
+  async findActivo() {
+    const periodo = await this.prisma.periodo.findFirst({
+      where: { estado: true },
+      orderBy: { fecha_inicio: 'desc' },
+    });
+    if (!periodo) {
+      throw new ConflictException('No hay ningún periodo académico activo');
     }
     return periodo;
   }

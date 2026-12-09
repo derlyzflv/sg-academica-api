@@ -8,5 +8,6 @@ import { PeriodosModule } from '../periodos/periodos.module.js';
   imports: [EstudiantesModule, PeriodosModule],
   controllers: [MatriculasController],
   providers: [MatriculasService],
+  exports: [MatriculasService],
 })
 export class MatriculasModule {}

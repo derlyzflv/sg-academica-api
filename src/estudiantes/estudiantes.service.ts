@@ -6,6 +6,7 @@ import {
 import { CreateEstudianteDto } from './dto/create-estudiante.dto.js';
 import { UpdateEstudianteDto } from './dto/update-estudiante.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { TutoresService } from '../tutores/tutores.service.js';
 import { Rol } from '../generated/prisma/enums.js';
 import { UsuariosService } from '../usuarios/usuarios.service.js';
@@ -36,9 +37,6 @@ export class EstudiantesService {
       createEstudianteDto.codigo_matricula ?? this.generarCodigoMatricula(id);
 
     const usuario = await this.usuariosService.findOne(id);
-    if (!usuario) {
-      throw new NotFoundException(`El usuario con id ${id} no existe`);
-    }
     if (usuario.rol != Rol.ESTUDIANTE) {
       throw new ConflictException(`El usuario con id ${id} no es estudiante`);
     }
@@ -52,15 +50,6 @@ export class EstudiantesService {
       );
     }
 
-    // const existeMatricula = await this.prisma.estudiante.findUnique({
-    //   where: { codigo_matricula },
-    // });
-    // if (existeMatricula) {
-    //   throw new ConflictException(
-    //     `El código de matrícula ${codigo_matricula} ya está en uso`,
-    //   );
-    // }
-
     return await this.prisma.estudiante.create({
       data: {
         codigo_matricula,
@@ -68,6 +57,37 @@ export class EstudiantesService {
         tutor: { create: tutor },
       },
       include: estudianteInclude,
+    });
+  }
+
+  async createPostulante(
+    dto: Omit<CreateEstudianteDto, 'codigo_matricula'>,
+    tx: Prisma.TransactionClient = this.prisma,
+  ) {
+    const year = new Date().getFullYear();
+    const codigo_matricula = `TMP-${year}-${String(dto.id).padStart(4, '0')}`;
+
+    return await tx.estudiante.create({
+      data: {
+        codigo_matricula,
+        usuario: { connect: { id: dto.id } },
+        tutor: { create: dto.tutor },
+      },
+      include: estudianteInclude,
+    });
+  }
+
+  async asignarCodigoMatricula(
+    id: number,
+    matriculaId: number,
+    tx: Prisma.TransactionClient = this.prisma,
+  ) {
+    const year = new Date().getFullYear();
+    return await tx.estudiante.update({
+      where: { id },
+      data: {
+        codigo_matricula: `EST-${year}-${String(matriculaId).padStart(4, '0')}`,
+      },
     });
   }
 
@@ -81,8 +101,8 @@ export class EstudiantesService {
     });
   }
 
-  async findOne(id: number) {
-    const estudiante = await this.prisma.estudiante.findUnique({
+  async findOne(id: number, tx: Prisma.TransactionClient = this.prisma) {
+    const estudiante = await tx.estudiante.findUnique({
       where: { id },
       include: estudianteInclude,
     });

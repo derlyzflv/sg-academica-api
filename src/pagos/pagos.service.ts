@@ -7,11 +7,15 @@ import { CreatePagoDto } from './dto/create-pago.dto.js';
 import { UpdatePagoDto } from './dto/update-pago.dto.js';
 import { ValidarPagoDto } from './dto/validar-pago.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { ObligacionesService } from '../obligaciones/obligaciones.service.js';
 import { UsuariosService } from '../usuarios/usuarios.service.js';
+import { MockpayService } from './gateways/mockpay/mockpay.service.js';
+import { DatosPagoDto } from './dto/datos-pago.dto.js';
 import {
   EstadoObligacion,
   EstadoValidacionPago,
+  MetodoPago,
   Rol,
 } from '../generated/prisma/enums.js';
 
@@ -39,7 +43,59 @@ export class PagosService {
     private readonly prisma: PrismaService,
     private readonly obligacionesService: ObligacionesService,
     private readonly usuariosService: UsuariosService,
+    private readonly mockpayService: MockpayService,
   ) { }
+
+  async createPostulante(
+    data: {
+      id_obligacion: number;
+      id_estudiante: number;
+      monto: number;
+      metodo_pago: MetodoPago;
+      currency?: string;
+      datos_pago?: DatosPagoDto;
+      referencia?: string;
+    },
+    tx: Prisma.TransactionClient = this.prisma,
+  ) {
+    const esPasarela = data.metodo_pago === MetodoPago.PASARELA;
+    let referencia = data.referencia;
+
+    if (esPasarela) {
+      const resultado = await this.mockpayService.cobrar(
+        data.monto,
+        data.currency ?? 'USD',
+        data.datos_pago!,
+        {
+          id_obligacion: data.id_obligacion,
+          id_estudiante: data.id_estudiante,
+        },
+      );
+      referencia = resultado.id_transaccion;
+    }
+
+    const pago = await tx.pago.create({
+      data: {
+        id_obligacion: data.id_obligacion,
+        monto: data.monto,
+        metodo_pago: data.metodo_pago,
+        estado_validacion: esPasarela
+          ? EstadoValidacionPago.APROBADO
+          : EstadoValidacionPago.PENDIENTE,
+        ...(esPasarela && { fecha_validacion: new Date() }),
+        ...(referencia !== undefined && { referencia }),
+      },
+    });
+
+    if (esPasarela) {
+      await tx.obligacion.update({
+        where: { id: data.id_obligacion },
+        data: { estado: EstadoObligacion.PAGADO },
+      });
+    }
+
+    return pago;
+  }
 
   async create(createPagoDto: CreatePagoDto) {
     const { id_obligacion, monto, metodo_pago, referencia } = createPagoDto;
@@ -134,5 +190,50 @@ export class PagosService {
       where: { id },
       include: pagoInclude,
     });
+  }
+
+  async handleWebhook(body: {
+    id_transaccion?: string;
+    id?: string;
+    status?: string;
+  }) {
+    const referencia = body.id_transaccion ?? body.id;
+    if (!referencia) {
+      return { received: true, updated: false };
+    }
+
+    const pago = await this.prisma.pago.findFirst({
+      where: { referencia },
+    });
+    if (!pago) {
+      return { received: true, updated: false };
+    }
+
+    const status = body.status?.toUpperCase();
+    if (status === 'SUCCEEDED') {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.pago.update({
+          where: { id: pago.id },
+          data: {
+            estado_validacion: EstadoValidacionPago.APROBADO,
+            fecha_validacion: new Date(),
+          },
+        });
+        await tx.obligacion.update({
+          where: { id: pago.id_obligacion },
+          data: { estado: EstadoObligacion.PAGADO },
+        });
+      });
+    } else if (status === 'FAILED') {
+      await this.prisma.pago.update({
+        where: { id: pago.id },
+        data: {
+          estado_validacion: EstadoValidacionPago.RECHAZADO,
+          fecha_validacion: new Date(),
+        },
+      });
+    }
+
+    return { received: true, updated: true };
   }
 }

@@ -67,6 +67,13 @@ export class PagosController {
   ) {
     return this.pagosService.validar(id, validarPagoDto);
   }
+
+  @ApiOperation({ summary: 'Recibe notificaciones webhook de MockPay Gateway' })
+  @Post('webhook')
+  @HttpCode(200)
+  handleWebhook(@Body() body: Record<string, any>) {
+    return this.pagosService.handleWebhook(body);
+  }
   /*
   @ApiOperation({ summary: 'Elimina un registro de pago' })
   @Delete(':id')

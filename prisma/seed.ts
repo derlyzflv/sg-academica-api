@@ -120,6 +120,14 @@ async function main() {
       fecha_inicio: new Date('2026-08-01T00:00:00.000Z'),
       fecha_fin: new Date('2026-12-15T00:00:00.000Z'),
       limite_creditos: 22,
+      estado: false,
+    },
+    {
+      id: 3,
+      nombre: '2027-I',
+      fecha_inicio: new Date('2027-03-01T00:00:00.000Z'),
+      fecha_fin: new Date('2027-07-15T00:00:00.000Z'),
+      limite_creditos: 22,
       estado: true,
     },
   ];

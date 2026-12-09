@@ -6,6 +6,7 @@ import {
 import { CreateMatriculaDto } from './dto/create-matricula.dto.js';
 import { UpdateMatriculaDto } from './dto/update-matricula.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { EstudiantesService } from '../estudiantes/estudiantes.service.js';
 import { PeriodosService } from '../periodos/periodos.service.js';
 import { EstadoUsuario } from '../generated/prisma/enums.js';
@@ -28,6 +29,20 @@ export class MatriculasService {
     private readonly estudiantesService: EstudiantesService,
     private readonly periodosService: PeriodosService,
   ) { }
+
+  async createPostulante(
+    id_estudiante: number,
+    id_periodo: number,
+    tx: Prisma.TransactionClient = this.prisma,
+  ) {
+    return await tx.matricula.create({
+      data: {
+        id_estudiante,
+        id_periodo,
+        estado: true,
+      },
+    });
+  }
 
   async create(createMatriculaDto: CreateMatriculaDto) {
     const { id_estudiante, id_periodo } = createMatriculaDto;

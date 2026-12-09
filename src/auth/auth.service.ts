@@ -1,21 +1,24 @@
-import {
-  ForbiddenException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UsuariosService } from '../usuarios/usuarios.service.js';
 import { DocentesService } from '../docentes/docentes.service.js';
 import { RegisterDto } from './dto/register.dto.js';
-import { LoginDto } from './dto/login.dto.js';
 import { EstadoUsuario, Rol } from '../generated/prisma/enums.js';
+
+export interface AuthenticatedUser {
+  id: number;
+  email: string;
+  rol: Rol;
+  nombre_completo: string;
+}
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly jwtService: JwtService,
     private readonly usuariosService: UsuariosService,
     private readonly docentesService: DocentesService,
   ) { }
@@ -52,10 +55,13 @@ export class AuthService {
     });
   }
 
-  async login(dto: LoginDto) {
-    const user = await this.usuariosService.findByEmail(dto.email);
-    if (!user || !(await bcrypt.compare(dto.password, user.password))) {
-      throw new UnauthorizedException('Credenciales inválidas');
+  async validateUser(
+    email: string,
+    password: string,
+  ): Promise<AuthenticatedUser | null> {
+    const user = await this.usuariosService.findByEmail(email);
+    if (!user || !(await bcrypt.compare(password, user.password))) {
+      return null;
     }
 
     if (
@@ -67,20 +73,25 @@ export class AuthService {
       );
     }
 
-    const token = jwt.sign(
-      { id: user.id, email: user.email, rol: user.rol, nombre_completo: user.nombre_completo },
-      process.env.JWT_SECRET as string,
-      { expiresIn: '8h' },
-    );
+    return {
+      id: user.id,
+      email: user.email,
+      rol: user.rol,
+      nombre_completo: user.nombre_completo,
+    };
+  }
+
+  login(user: AuthenticatedUser) {
+    const payload = {
+      sub: user.id,
+      id: user.id,
+      email: user.email,
+      rol: user.rol,
+    };
 
     return {
-      token,
-      usuario: {
-        id: user.id,
-        email: user.email,
-        rol: user.rol,
-        nombre_completo: user.nombre_completo,
-      },
+      access_token: this.jwtService.sign(payload),
+      usuario: user,
     };
   }
 }

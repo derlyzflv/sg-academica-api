@@ -8,22 +8,26 @@ import {
   Patch,
   Post,
   Query,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiQuery, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { PostulantesService } from './postulantes.service.js';
 import { CreatePostulantePasarelaDto } from './dto/create-postulante-pasarela.dto.js';
 import { CreatePostulanteCajaDto } from './dto/create-postulante-caja.dto.js';
-import { AprobarPostulanteDto } from './dto/aprobar-postulante.dto.js';
-import { ValidarPagoDto } from '../pagos/dto/validar-pago.dto.js';
+import { ValidarPagoPostulanteDto } from './dto/validar-pago-postulante.dto.js';
 import {
   EstadoValidacionPago,
   MetodoPago,
 } from '../generated/prisma/enums.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
 
 @ApiTags('postulantes')
 @Controller('postulantes')
 export class PostulantesController {
-  constructor(private readonly postulantesService: PostulantesService) {}
+  constructor(private readonly postulantesService: PostulantesService) { }
 
   @ApiOperation({
     summary: 'Registro público de postulante con pago en línea (MockPay Pasarela)',
@@ -49,6 +53,9 @@ export class PostulantesController {
     });
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('RECEPCIONISTA')
   @ApiOperation({
     summary: 'Lista los postulantes pendientes con el estado de su pago',
   })
@@ -84,25 +91,37 @@ export class PostulantesController {
     });
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('RECEPCIONISTA')
   @ApiOperation({
     summary: 'Valida (aprueba o rechaza) el pago pendiente de un postulante',
   })
   @Patch(':id/validar-pago')
   validarPago(
     @Param('id', ParseIntPipe) id: number,
-    @Body() validarPagoDto: ValidarPagoDto,
+    @Body() validarPagoDto: ValidarPagoPostulanteDto,
+    @Req() req: { user: { id: number } },
   ) {
-    return this.postulantesService.validarPago(id, validarPagoDto);
+    return this.postulantesService.validarPago(id, {
+      ...validarPagoDto,
+      id_validado_por: req.user.id,
+    });
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('RECEPCIONISTA')
   @ApiOperation({
     summary: 'Aprueba un postulante pendiente (solo si su pago está verificado)',
   })
   @Patch(':id/aprobar')
   aprobar(
     @Param('id', ParseIntPipe) id: number,
-    @Body() aprobarPostulanteDto: AprobarPostulanteDto,
+    @Req() req: { user: { id: number } },
   ) {
-    return this.postulantesService.aprobar(id, aprobarPostulanteDto);
+    return this.postulantesService.aprobar(id, {
+      id_aprobado_por: req.user.id,
+    });
   }
 }

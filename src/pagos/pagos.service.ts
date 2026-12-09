@@ -163,7 +163,6 @@ export class PagosService {
         include: pagoInclude,
       });
 
-      // Si esta registrado en la Plataforma Pasarela
       if (validarPagoDto.estado_validacion === EstadoValidacionPago.APROBADO) {
         await tx.obligacion.update({
           where: { id: pago.id_obligacion },

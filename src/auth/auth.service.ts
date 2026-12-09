@@ -4,7 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
-import * as jwt from 'jsonwebtoken';
+import jwt from 'jsonwebtoken';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UsuariosService } from '../usuarios/usuarios.service.js';
 import { DocentesService } from '../docentes/docentes.service.js';
@@ -18,7 +18,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly usuariosService: UsuariosService,
     private readonly docentesService: DocentesService,
-  ) {}
+  ) { }
 
   async register(dto: RegisterDto) {
     const { especialidad, fecha_contratacion, ...usuarioData } = dto;
@@ -68,7 +68,7 @@ export class AuthService {
     }
 
     const token = jwt.sign(
-      { id: user.id, email: user.email, rol: user.rol },
+      { id: user.id, email: user.email, rol: user.rol, nombre_completo: user.nombre_completo },
       process.env.JWT_SECRET as string,
       { expiresIn: '8h' },
     );

@@ -19,6 +19,10 @@ import { ObligacionesModule } from './obligaciones/obligaciones.module.js';
 import { PagosModule } from './pagos/pagos.module.js';
 import { PostulantesModule } from './postulantes/postulantes.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { MateriasModule } from './materias/materias.module.js';
+import { HorariosModule } from './horarios/horarios.module.js';
+import { GruposModule } from './grupos/grupos.module.js';
+import { InscripcionesModule } from './inscripciones/inscripciones.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -64,6 +68,14 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PostulantesModule,
 
     AuthModule,
+
+    MateriasModule,
+
+    HorariosModule,
+
+    GruposModule,
+
+    InscripcionesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

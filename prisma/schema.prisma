@@ -99,6 +99,7 @@ model Estudiante {
   tutor        Tutor        @relation(fields: [id_tutor], references: [id])
   matriculas   Matricula[]
   obligaciones Obligacion[]
+  entregas     Entrega[]
 
   @@map("estudiantes")
 }
@@ -163,6 +164,7 @@ model Grupo {
   docente       Docente       @relation(fields: [id_docente], references: [id])
   horarios      Horario[]
   inscripciones Inscripcion[]
+  tareas        Tarea[]
 
   @@map("grupos")
 }
@@ -241,4 +243,37 @@ model Pago {
   validado_por Usuario?   @relation(fields: [id_validado_por], references: [id])
 
   @@map("pagos")
+}
+
+model Tarea {
+  id                Int      @id @default(autoincrement())
+  id_grupo          Int
+  titulo            String
+  instrucciones     String
+  puntaje_maximo    Decimal  @db.Decimal(5, 2)
+  fecha_publicacion DateTime @default(now())
+  fecha_limite      DateTime
+
+  grupo    Grupo     @relation(fields: [id_grupo], references: [id])
+  entregas Entrega[]
+
+  @@map("tareas")
+}
+
+model Entrega {
+  id                 Int       @id @default(autoincrement())
+  id_tarea           Int
+  id_estudiante      Int
+  contenido_texto    String?
+  archivo_url        String?
+  fecha_entrega      DateTime  @default(now())
+  calificacion       Decimal?  @db.Decimal(5, 2)
+  comentario_docente String?
+  fecha_calificacion DateTime?
+
+  tarea      Tarea      @relation(fields: [id_tarea], references: [id])
+  estudiante Estudiante @relation(fields: [id_estudiante], references: [id])
+
+  @@unique([id_tarea, id_estudiante])
+  @@map("entregas")
 }

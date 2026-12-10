@@ -20,6 +20,7 @@ import { PagosModule } from './pagos/pagos.module.js';
 import { PostulantesModule } from './postulantes/postulantes.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { MateriasModule } from './materias/materias.module.js';
+import { HorariosModule } from './horarios/horarios.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -67,6 +68,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
 
     MateriasModule,
+
+    HorariosModule,
   ],
   controllers: [AppController],
   providers: [AppService],

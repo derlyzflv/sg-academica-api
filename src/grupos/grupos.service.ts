@@ -1,8 +1,10 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EstadoInscripcion, Rol } from '../generated/prisma/enums.js';
 import { CreateGrupoDto } from './dto/create-grupo.dto.js';
 import { UpdateGrupoDto } from './dto/update-grupo.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -100,6 +102,101 @@ export class GruposService {
       },
       include: grupoInclude,
     });
+  }
+
+  async findMisGrupos(
+    user: { id: number; rol: Rol },
+    id_periodo?: number,
+  ) {
+    return await this.prisma.grupo.findMany({
+      orderBy: { id: 'asc' },
+      where: {
+        ...(id_periodo !== undefined && { id_periodo }),
+        ...(user.rol === Rol.DOCENTE
+          ? { id_docente: user.id }
+          : {
+              inscripciones: {
+                some: {
+                  estado: EstadoInscripcion.ACTIVA,
+                  matricula: { id_estudiante: user.id },
+                },
+              },
+            }),
+      },
+      include: grupoInclude,
+    });
+  }
+
+  async findDisponibles(filtros?: {
+    id_periodo?: number;
+    id_materia?: number;
+  }) {
+    const grupos = await this.prisma.grupo.findMany({
+      orderBy: { id: 'asc' },
+      where: {
+        periodo: { estado: true },
+        ...(filtros?.id_periodo !== undefined && {
+          id_periodo: filtros.id_periodo,
+        }),
+        ...(filtros?.id_materia !== undefined && {
+          id_materia: filtros.id_materia,
+        }),
+      },
+      include: {
+        ...grupoInclude,
+        _count: {
+          select: {
+            inscripciones: {
+              where: { estado: EstadoInscripcion.ACTIVA },
+            },
+          },
+        },
+      },
+    });
+
+    return grupos
+      .map((g) => ({
+        ...g,
+        cupos_disponibles: g.cupo_maximo - g._count.inscripciones,
+      }))
+      .filter((g) => g.cupos_disponibles > 0);
+  }
+
+  async findEstudiantes(id_grupo: number, user: { id: number; rol: Rol }) {
+    const grupo = await this.findOne(id_grupo);
+
+    if (user.rol === Rol.DOCENTE && grupo.id_docente !== user.id) {
+      throw new ForbiddenException(
+        'No tienes permiso para ver los estudiantes de este grupo',
+      );
+    }
+
+    const inscripciones = await this.prisma.inscripcion.findMany({
+      where: {
+        id_grupo,
+        estado: EstadoInscripcion.ACTIVA,
+      },
+      orderBy: { id: 'asc' },
+      include: {
+        matricula: {
+          include: {
+            estudiante: {
+              include: {
+                usuario: {
+                  omit: { password: true, fecha_eliminacion: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return inscripciones.map((i) => ({
+      id_inscripcion: i.id,
+      fecha_inscripcion: i.fecha_inscripcion,
+      ...i.matricula.estudiante,
+    }));
   }
 
   async findOne(id: number) {

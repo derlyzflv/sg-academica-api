@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -11,6 +12,7 @@ import { EstudiantesService } from '../estudiantes/estudiantes.service.js';
 import {
   ConceptoObligacion,
   EstadoObligacion,
+  Rol,
 } from '../generated/prisma/enums.js';
 
 const obligacionInclude = {
@@ -97,7 +99,11 @@ export class ObligacionesService {
     });
   }
 
-  async findAll(id_estudiante?: number, estado?: EstadoObligacion) {
+  async findAll(
+    id_estudiante?: number,
+    estado?: EstadoObligacion,
+    concepto?: ConceptoObligacion,
+  ) {
     if (id_estudiante) await this.estudiantesService.findOne(id_estudiante);
 
     return await this.prisma.obligacion.findMany({
@@ -105,18 +111,22 @@ export class ObligacionesService {
       where: {
         ...(id_estudiante !== undefined && { id_estudiante }),
         ...(estado !== undefined && { estado }),
+        ...(concepto !== undefined && { concepto }),
       },
       include: { estudiante: true, pago: true },
     });
   }
 
-  async findOne(id: number) {
+  async findOne(id: number, user?: { id: number; rol: Rol }) {
     const obligacion = await this.prisma.obligacion.findUnique({
       where: { id },
       include: obligacionInclude,
     });
     if (!obligacion) {
       throw new NotFoundException(`La obligación con id ${id} no existe`);
+    }
+    if (user?.rol === Rol.ESTUDIANTE && obligacion.id_estudiante !== user.id) {
+      throw new ForbiddenException('No tienes permiso para ver esta obligación');
     }
     return obligacion;
   }

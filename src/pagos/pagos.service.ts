@@ -1,9 +1,11 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { CreatePagoDto } from './dto/create-pago.dto.js';
+import { PagarPasarelaDto } from './dto/pagar-pasarela.dto.js';
 import { UpdatePagoDto } from './dto/update-pago.dto.js';
 import { ValidarPagoDto } from './dto/validar-pago.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -13,6 +15,7 @@ import { UsuariosService } from '../usuarios/usuarios.service.js';
 import { MockpayService } from './gateways/mockpay/mockpay.service.js';
 import { DatosPagoDto } from './dto/datos-pago.dto.js';
 import {
+  ConceptoObligacion,
   EstadoObligacion,
   EstadoValidacionPago,
   MetodoPago,
@@ -97,21 +100,53 @@ export class PagosService {
     return pago;
   }
 
-  async create(createPagoDto: CreatePagoDto) {
-    const { id_obligacion, monto, metodo_pago, referencia } = createPagoDto;
-
-    const obligacion = await this.obligacionesService.findOne(id_obligacion);
-
+  private validarObligacionPagable(obligacion: {
+    id: number;
+    estado: EstadoObligacion;
+    pago: unknown;
+  }) {
     if (obligacion.estado === EstadoObligacion.ANULADO) {
       throw new ConflictException(
-        `La obligación ${id_obligacion} está anulada`,
+        `La obligación ${obligacion.id} está anulada`,
       );
     }
     if (obligacion.estado === EstadoObligacion.PAGADO || obligacion.pago) {
       throw new ConflictException(
-        `La obligación ${id_obligacion} ya tiene un pago registrado`,
+        `La obligación ${obligacion.id} ya tiene un pago registrado`,
       );
     }
+  }
+
+  async pagarConPasarela(
+    dto: PagarPasarelaDto,
+    user: { id: number; rol: Rol },
+  ) {
+    const obligacion = await this.obligacionesService.findOne(
+      dto.id_obligacion,
+      user,
+    );
+    this.validarObligacionPagable(obligacion);
+
+    return await this.prisma.$transaction((tx) =>
+      this.createPostulante(
+        {
+          id_obligacion: obligacion.id,
+          id_estudiante: obligacion.id_estudiante,
+          monto: Number(obligacion.monto),
+          metodo_pago: MetodoPago.PASARELA,
+          currency: dto.currency,
+          datos_pago: dto.datos_pago,
+        },
+        tx,
+      ),
+    );
+  }
+
+  async create(createPagoDto: CreatePagoDto) {
+    const { id_obligacion, referencia } = createPagoDto;
+
+    const obligacion = await this.obligacionesService.findOne(id_obligacion);
+    this.validarObligacionPagable(obligacion);
 
     return await this.prisma.pago.create({
       data: {
@@ -122,23 +157,47 @@ export class PagosService {
     });
   }
 
-  async findAll(estado_validacion?: EstadoValidacionPago) {
+  async findAll(
+    filtros?: {
+      estado_validacion?: EstadoValidacionPago;
+      id_estudiante?: number;
+      concepto?: ConceptoObligacion;
+    },
+    user?: { id: number; rol: Rol },
+  ) {
+    const id_estudiante =
+      user?.rol === Rol.ESTUDIANTE ? user.id : filtros?.id_estudiante;
+
     return await this.prisma.pago.findMany({
       orderBy: { fecha_pago: 'desc' },
       where: {
-        ...(estado_validacion !== undefined && { estado_validacion }),
+        ...(filtros?.estado_validacion !== undefined && {
+          estado_validacion: filtros.estado_validacion,
+        }),
+        ...((id_estudiante !== undefined || filtros?.concepto !== undefined) && {
+          obligacion: {
+            ...(id_estudiante !== undefined && { id_estudiante }),
+            ...(filtros?.concepto !== undefined && { concepto: filtros.concepto }),
+          },
+        }),
       },
       include: pagoInclude,
     });
   }
 
-  async findOne(id: number) {
+  async findOne(id: number, user?: { id: number; rol: Rol }) {
     const pago = await this.prisma.pago.findUnique({
       where: { id },
       include: pagoInclude,
     });
     if (!pago) {
       throw new NotFoundException(`El pago con id ${id} no existe`);
+    }
+    if (
+      user?.rol === Rol.ESTUDIANTE &&
+      pago.obligacion.id_estudiante !== user.id
+    ) {
+      throw new ForbiddenException('No tienes permiso para ver este pago');
     }
     return pago;
   }

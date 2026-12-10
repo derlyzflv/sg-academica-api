@@ -16,7 +16,7 @@ import { RolesGuard } from './guards/roles.guard.js';
 import { LocalAuthGuard } from './guards/local-auth.guard.js';
 import { Roles } from './decorators/roles.decorator.js';
 
-@ApiTags('Auth')
+@ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) { }
@@ -27,14 +27,14 @@ export class AuthController {
   @Roles('ADMINISTRADOR')
   @ApiOperation({
     summary:
-      'Registra un usuario interno (ADMINISTRADOR, RECEPCIONISTA o DOCENTE)',
+      '[ADMINISTRADOR] Registra un usuario interno (ADMINISTRADOR, RECEPCIONISTA o DOCENTE)',
   })
   @HttpCode(HttpStatus.CREATED)
   register(@Body() registerDto: RegisterDto) {
     return this.authService.register(registerDto);
   }
 
-  @ApiOperation({ summary: 'Inicia sesión con Passport Local y devuelve un JWT' })
+  @ApiOperation({ summary: '[Público] Inicia sesión con Passport Local y devuelve un JWT' })
   @ApiBody({ type: LoginDto })
   @UseGuards(LocalAuthGuard)
   @Post('login')

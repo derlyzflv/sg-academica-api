@@ -28,10 +28,10 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('materias')
 export class MateriasController {
-  constructor(private readonly materiasService: MateriasService) {}
+  constructor(private readonly materiasService: MateriasService) { }
 
   @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: 'Crea una nueva materia (créditos: 3 o 4)' })
+  @ApiOperation({ summary: '[ADMINISTRADOR] Crea una nueva materia (créditos: 3 o 4)' })
   @Post()
   @HttpCode(201)
   create(@Body() createMateriaDto: CreateMateriaDto) {
@@ -39,7 +39,7 @@ export class MateriasController {
   }
 
   @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: 'Lista todas las materias' })
+  @ApiOperation({ summary: '[ADMINISTRADOR] Lista todas las materias' })
   @ApiQuery({
     name: 'search',
     required: false,
@@ -51,14 +51,14 @@ export class MateriasController {
   findAll(@Query('search') search?: string) {
     return this.materiasService.findAll(search);
   }
-
-  @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: 'Actualiza una materia' })
-  @Patch(':id')
-  update(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() updateMateriaDto: UpdateMateriaDto,
-  ) {
-    return this.materiasService.update(id, updateMateriaDto);
-  }
+  /*
+    @Roles('ADMINISTRADOR')
+    @ApiOperation({ summary: '[ADMINISTRADOR] Actualiza una materia' })
+    @Patch(':id')
+    update(
+      @Param('id', ParseIntPipe) id: number,
+      @Body() updateMateriaDto: UpdateMateriaDto,
+    ) {
+      return this.materiasService.update(id, updateMateriaDto);
+    }*/
 }

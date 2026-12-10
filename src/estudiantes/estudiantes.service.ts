@@ -8,7 +8,7 @@ import { UpdateEstudianteDto } from './dto/update-estudiante.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { TutoresService } from '../tutores/tutores.service.js';
-import { Rol } from '../generated/prisma/enums.js';
+import { Rol, EstadoUsuario } from '../generated/prisma/enums.js';
 import { UsuariosService } from '../usuarios/usuarios.service.js';
 
 const estudianteInclude = {
@@ -91,11 +91,28 @@ export class EstudiantesService {
     });
   }
 
-  async findAll() {
+  async findAll(filtros?: {
+    estado_operativo?: EstadoUsuario;
+    search?: string;
+  }) {
+    const search = filtros?.search?.trim();
+
     return await this.prisma.estudiante.findMany({
       orderBy: { id: 'asc' },
       where: {
-        usuario: { fecha_eliminacion: null },
+        usuario: {
+          fecha_eliminacion: null,
+          ...(filtros?.estado_operativo !== undefined && {
+            estado_operativo: filtros.estado_operativo,
+          }),
+        },
+        ...(search && {
+          OR: [
+            { codigo_matricula: { contains: search, mode: 'insensitive' } },
+            { usuario: { nombre_completo: { contains: search, mode: 'insensitive' } } },
+            { usuario: { email: { contains: search, mode: 'insensitive' } } },
+          ],
+        }),
       },
       include: estudianteInclude,
     });

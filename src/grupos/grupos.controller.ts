@@ -9,10 +9,12 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiExcludeEndpoint,
   ApiOperation,
   ApiQuery,
   ApiTags,
@@ -23,22 +25,24 @@ import { UpdateGrupoDto } from './dto/update-grupo.dto.js';
 import { HorariosService } from '../horarios/horarios.service.js';
 import { HorarioBloqueDto } from '../horarios/dto/horario-bloque.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
+import { Rol } from '../generated/prisma/enums.js';
 
 @ApiTags('grupos')
-@ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('grupos')
 export class GruposController {
   constructor(
     private readonly gruposService: GruposService,
     private readonly horariosService: HorariosService,
-  ) {}
+  ) { }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMINISTRADOR')
   @ApiOperation({
-    summary: 'Crea un nuevo grupo (opcionalmente con sus bloques de horario)',
+    summary: '[ADMINISTRADOR] Crea un nuevo grupo (opcionalmente con sus bloques de horario)',
   })
   @Post()
   @HttpCode(201)
@@ -46,8 +50,10 @@ export class GruposController {
     return this.gruposService.create(createGrupoDto);
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: 'Agrega un bloque de horario a un grupo existente' })
+  @ApiOperation({ summary: '[ADMINISTRADOR] Agrega un bloque de horario a un grupo existente' })
   @Post(':id/horarios')
   @HttpCode(201)
   addHorario(
@@ -60,8 +66,49 @@ export class GruposController {
     });
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('DOCENTE', 'ESTUDIANTE')
+  @ApiOperation({
+    summary: '[DOCENTE, ESTUDIANTE] Lista los grupos del usuario autenticado',
+  })
+  @ApiQuery({ name: 'id_periodo', required: false, type: Number })
+  @Get('mis-grupos')
+  @HttpCode(200)
+  findMisGrupos(
+    @Req() req: { user: { id: number; rol: Rol } },
+    @Query('id_periodo') id_periodo?: string,
+  ) {
+    return this.gruposService.findMisGrupos(
+      req.user,
+      id_periodo ? Number(id_periodo) : undefined,
+    );
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiOperation({
+    summary: '[Público] Lista grupos disponibles (periodo activo y con cupo)',
+  })
+  @ApiQuery({ name: 'id_periodo', required: false, type: Number })
+  @ApiQuery({ name: 'id_materia', required: false, type: Number })
+  @Get('disponibles')
+  @HttpCode(200)
+  findDisponibles(
+    @Query('id_periodo') id_periodo?: string,
+    @Query('id_materia') id_materia?: string,
+  ) {
+    return this.gruposService.findDisponibles({
+      id_periodo: id_periodo ? Number(id_periodo) : undefined,
+      id_materia: id_materia ? Number(id_materia) : undefined,
+    });
+  }
+
+  @ApiExcludeEndpoint()
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMINISTRADOR', 'RECEPCIONISTA', 'DOCENTE', 'ESTUDIANTE')
-  @ApiOperation({ summary: 'Lista los grupos con sus horarios y cupos' })
+  @ApiOperation({ summary: '[ADMINISTRADOR, RECEPCIONISTA, DOCENTE, ESTUDIANTE] Lista los grupos con sus horarios y cupos' })
   @ApiQuery({ name: 'id_periodo', required: false, type: Number })
   @ApiQuery({ name: 'id_materia', required: false, type: Number })
   @ApiQuery({ name: 'id_docente', required: false, type: Number })
@@ -79,15 +126,35 @@ export class GruposController {
     });
   }
 
+  @ApiExcludeEndpoint()
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMINISTRADOR', 'RECEPCIONISTA', 'DOCENTE', 'ESTUDIANTE')
-  @ApiOperation({ summary: 'Obtiene un grupo por su ID' })
+  @ApiOperation({ summary: '[ADMINISTRADOR, RECEPCIONISTA, DOCENTE, ESTUDIANTE] Obtiene un grupo por su ID' })
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.gruposService.findOne(id);
   }
 
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('DOCENTE', 'RECEPCIONISTA', 'ADMINISTRADOR')
+  @ApiOperation({
+    summary: '[DOCENTE, RECEPCIONISTA, ADMINISTRADOR] Lista los estudiantes inscritos (ACTIVA) en un grupo',
+  })
+  @Get(':id/estudiantes')
+  findEstudiantes(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: { user: { id: number; rol: Rol } },
+  ) {
+    return this.gruposService.findEstudiantes(id, req.user);
+  }
+
+  @ApiExcludeEndpoint()
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: 'Actualiza un grupo' })
+  @ApiOperation({ summary: '[ADMINISTRADOR] Actualiza un grupo' })
   @Patch(':id')
   update(
     @Param('id', ParseIntPipe) id: number,
@@ -96,8 +163,11 @@ export class GruposController {
     return this.gruposService.update(id, updateGrupoDto);
   }
 
+  @ApiExcludeEndpoint()
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: 'Elimina un grupo (si no tiene inscripciones)' })
+  @ApiOperation({ summary: '[ADMINISTRADOR] Elimina un grupo (si no tiene inscripciones)' })
   @Delete(':id')
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.gruposService.remove(id);

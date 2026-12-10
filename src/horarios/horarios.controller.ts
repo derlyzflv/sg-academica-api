@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiExcludeController,
   ApiOperation,
   ApiQuery,
   ApiTags,
@@ -24,16 +25,16 @@ import { DiaSemana } from '../generated/prisma/enums.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
-
+@ApiExcludeController()
 @ApiTags('horarios')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('horarios')
 export class HorariosController {
-  constructor(private readonly horariosService: HorariosService) {}
+  constructor(private readonly horariosService: HorariosService) { }
 
   @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: 'Crea un nuevo horario para un grupo' })
+  @ApiOperation({ summary: '[ADMINISTRADOR] Crea un nuevo horario para un grupo' })
   @Post()
   @HttpCode(201)
   create(@Body() createHorarioDto: CreateHorarioDto) {
@@ -41,7 +42,7 @@ export class HorariosController {
   }
 
   @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: 'Lista los horarios (filtrable por grupo y día)' })
+  @ApiOperation({ summary: '[ADMINISTRADOR] Lista los horarios (filtrable por grupo y día)' })
   @ApiQuery({
     name: 'id_grupo',
     required: false,
@@ -67,14 +68,14 @@ export class HorariosController {
   }
 
   @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: 'Obtiene un horario por su ID' })
+  @ApiOperation({ summary: '[ADMINISTRADOR] Obtiene un horario por su ID' })
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.horariosService.findOne(id);
   }
 
   @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: 'Actualiza un horario' })
+  @ApiOperation({ summary: '[ADMINISTRADOR] Actualiza un horario' })
   @Patch(':id')
   update(
     @Param('id', ParseIntPipe) id: number,
@@ -84,7 +85,7 @@ export class HorariosController {
   }
 
   @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: 'Elimina un horario' })
+  @ApiOperation({ summary: '[ADMINISTRADOR] Elimina un horario' })
   @Delete(':id')
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.horariosService.remove(id);

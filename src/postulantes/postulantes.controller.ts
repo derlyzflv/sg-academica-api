@@ -30,7 +30,7 @@ export class PostulantesController {
   constructor(private readonly postulantesService: PostulantesService) { }
 
   @ApiOperation({
-    summary: 'Registro público de postulante con pago en línea (MockPay Pasarela)',
+    summary: '[Público] Registro público de postulante con pago en línea (MockPay Pasarela)',
   })
   @Post('pasarela')
   @HttpCode(201)
@@ -42,7 +42,7 @@ export class PostulantesController {
   }
 
   @ApiOperation({
-    summary: 'Registro público de postulante con pago manual en caja (EFECTIVO / TRANSFERENCIA)',
+    summary: '[Público] Registro público de postulante con pago manual en caja (EFECTIVO / TRANSFERENCIA)',
   })
   @Post('caja')
   @HttpCode(201)
@@ -57,7 +57,7 @@ export class PostulantesController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('RECEPCIONISTA')
   @ApiOperation({
-    summary: 'Lista los postulantes pendientes con el estado de su pago',
+    summary: '[Público] Lista los postulantes pendientes con el estado de su pago',
   })
   @ApiQuery({
     name: 'metodo_pago',
@@ -113,7 +113,7 @@ export class PostulantesController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('RECEPCIONISTA')
   @ApiOperation({
-    summary: 'Aprueba un postulante pendiente (solo si su pago está verificado)',
+    summary: '[Público] Aprueba un postulante pendiente (solo si su pago está verificado)',
   })
   @Patch(':id/aprobar')
   aprobar(

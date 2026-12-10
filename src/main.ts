@@ -4,11 +4,18 @@ import 'dotenv/config'
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { PrismaExceptionFilter } from './prisma/prisma-exception.filter.js';
+import { LoggingInterceptor } from './common/logging.interceptor.js'
+import { TransformInterceptor } from './common/transform.interceptor.js'
+import { ConfigService } from '@nestjs/config';
+import { EnvVars } from './config/env.validation.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
   });
+
+  const configService = app.get(ConfigService<EnvVars, true>);
+  const port = configService.get('PORT', { infer: true });
 
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }))
 
@@ -24,6 +31,8 @@ async function bootstrap() {
 
   app.useGlobalFilters(new PrismaExceptionFilter);
 
-  await app.listen(process.env.PORT ?? 3000);
+  app.useGlobalInterceptors(new LoggingInterceptor(), new TransformInterceptor())
+
+  await app.listen(port);
 }
 await bootstrap();

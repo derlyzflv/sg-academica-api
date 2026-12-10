@@ -2,9 +2,11 @@ import {
   BadGatewayException,
   BadRequestException,
   Injectable,
+  Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatosPagoDto } from '../../dto/datos-pago.dto.js';
+import type { EnvVars } from '../../../config/env.validation.js';
 
 export interface CreatePaymentResponse {
   id_transaccion: string;
@@ -19,18 +21,13 @@ export interface ProcessPaymentResponse {
 
 @Injectable()
 export class MockpayService {
+  private readonly logger = new Logger(MockpayService.name);
   private readonly gatewayUrl: string;
   private readonly secretKey: string;
 
-  constructor(private readonly configService: ConfigService) {
-    this.gatewayUrl = this.configService.get<string>(
-      'PAYMENT_GATEWAY_URL',
-      'https://api-mock-payment.funvaltech.cloud',
-    );
-    this.secretKey = this.configService.get<string>(
-      'PAYMENT_GATEWAY_SECRET_KEY',
-      '',
-    );
+  constructor(configService: ConfigService<EnvVars, true>) {
+    this.gatewayUrl = configService.get('PAYMENT_GATEWAY_URL', { infer: true });
+    this.secretKey = configService.get('PAYMENT_GATEWAY_SECRET_KEY', { infer: true });
   }
 
   async crearIntencion(
@@ -49,7 +46,8 @@ export class MockpayService {
         body: JSON.stringify({ amount, currency, metadata }),
         signal: AbortSignal.timeout(10000),
       });
-    } catch {
+    } catch (error) {
+      this.logger.error('Error conectando con la pasarela al crear intención', error);
       throw new BadGatewayException(
         'No se pudo conectar con la pasarela de pagos',
       );
@@ -76,7 +74,8 @@ export class MockpayService {
         `${this.gatewayUrl}/api/v1/payments/${idTransaccion}`,
         { signal: AbortSignal.timeout(10000) },
       );
-    } catch {
+    } catch (error) {
+      this.logger.error(`Error consultando transacción ${idTransaccion}`, error);
       throw new BadGatewayException(
         'No se pudo consultar la transacción en la pasarela',
       );
@@ -106,7 +105,8 @@ export class MockpayService {
           signal: AbortSignal.timeout(10000),
         },
       );
-    } catch {
+    } catch (error) {
+      this.logger.error(`Error procesando pago ${idTransaccion}`, error);
       throw new BadGatewayException(
         'No se pudo procesar el pago con la pasarela',
       );

@@ -250,7 +250,6 @@ model Tarea {
   id_grupo          Int
   titulo            String
   instrucciones     String
-  puntaje_maximo    Decimal  @db.Decimal(5, 2)
   fecha_publicacion DateTime @default(now())
   fecha_limite      DateTime
 

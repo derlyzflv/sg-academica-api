@@ -23,6 +23,7 @@ import { MateriasModule } from './materias/materias.module.js';
 import { HorariosModule } from './horarios/horarios.module.js';
 import { GruposModule } from './grupos/grupos.module.js';
 import { InscripcionesModule } from './inscripciones/inscripciones.module.js';
+import { TareasModule } from './tareas/tareas.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -32,6 +33,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       isGlobal: true,
       validationSchema: envValidationSchema,
     }),
+    TareasModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
     // then run `npx @nestjs/observe link` to write your key pair into .env.

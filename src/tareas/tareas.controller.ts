@@ -50,7 +50,7 @@ export class TareasController {
   }
 
   @Roles('DOCENTE')
-  @ApiOperation({ summary: '[DOCENTE] Edita una tarea (título, instrucciones, puntaje o fecha límite)' })
+  @ApiOperation({ summary: '[DOCENTE] Edita una tarea (título, instrucciones o fecha límite)' })
   @Patch('tareas/:id')
   update(
     @Param('id', ParseIntPipe) id: number,

@@ -3,14 +3,17 @@ import {
   Controller,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
-  Req,
+  Request,
   UseGuards,
 } from '@nestjs/common';
+import type { Request as ExpressRequest } from 'express';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AuthService, AuthenticatedUser } from './auth.service.js';
+import { AuthService } from './auth.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
+import { MyUpdateDto } from './dto/my-update.dto.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { RolesGuard } from './guards/roles.guard.js';
 import { LocalAuthGuard } from './guards/local-auth.guard.js';
@@ -39,7 +42,19 @@ export class AuthController {
   @UseGuards(LocalAuthGuard)
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  login(@Req() req: { user: AuthenticatedUser }) {
+  async login(@Request() req: ExpressRequest) {
     return this.authService.login(req.user);
+  }
+
+  @Patch('myUpdate')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary:
+      '[Autenticado] Actualiza el perfil del usuario conectado (tutor si es ESTUDIANTE, especialidad si es DOCENTE)',
+  })
+  @HttpCode(HttpStatus.OK)
+  myUpdate(@Request() req: ExpressRequest, @Body() myUpdateDto: MyUpdateDto) {
+    return this.authService.myUpdate(req.user, myUpdateDto);
   }
 }

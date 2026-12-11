@@ -14,7 +14,6 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
-  ApiExcludeEndpoint,
   ApiOperation,
   ApiQuery,
   ApiTags,
@@ -24,8 +23,8 @@ import { CreateGrupoDto } from './dto/create-grupo.dto.js';
 import { UpdateGrupoDto } from './dto/update-grupo.dto.js';
 import { HorariosService } from '../horarios/horarios.service.js';
 import { HorarioBloqueDto } from '../horarios/dto/horario-bloque.dto.js';
+import { UpdateHorarioDto } from '../horarios/dto/update-horario.dto.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { OptionalJwtAuthGuard } from '../auth/guards/optional-jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { Rol } from '../generated/prisma/enums.js';
@@ -61,9 +60,36 @@ export class GruposController {
     @Body() bloqueDto: HorarioBloqueDto,
   ) {
     return this.horariosService.create({
-      ...bloqueDto,
       id_grupo: id,
+      dia_semana: bloqueDto.dia_semana,
+      hora_inicio: bloqueDto.hora_inicio,
+      hora_fin: bloqueDto.hora_fin,
     });
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMINISTRADOR')
+  @ApiOperation({
+    summary: '[ADMINISTRADOR] Actualiza el día u horas de un bloque de horario',
+  })
+  @Patch('horarios/:idHorario')
+  updateHorario(
+    @Param('idHorario', ParseIntPipe) idHorario: number,
+    @Body() updateHorarioDto: UpdateHorarioDto,
+  ) {
+    return this.horariosService.update(idHorario, updateHorarioDto);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMINISTRADOR')
+  @ApiOperation({
+    summary: '[ADMINISTRADOR] Elimina un bloque de horario de un grupo',
+  })
+  @Delete('horarios/:idHorario')
+  removeHorario(@Param('idHorario', ParseIntPipe) idHorario: number) {
+    return this.horariosService.remove(idHorario);
   }
 
   @ApiBearerAuth()
@@ -85,8 +111,6 @@ export class GruposController {
     );
   }
 
-  @ApiBearerAuth()
-  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({
     summary: '[Público] Lista grupos disponibles (periodo activo y con cupo)',
   })
@@ -104,11 +128,12 @@ export class GruposController {
     });
   }
 
-  @ApiExcludeEndpoint()
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMINISTRADOR', 'RECEPCIONISTA', 'DOCENTE', 'ESTUDIANTE')
-  @ApiOperation({ summary: '[ADMINISTRADOR, RECEPCIONISTA, DOCENTE, ESTUDIANTE] Lista los grupos con sus horarios y cupos' })
+  @Roles('ADMINISTRADOR', 'RECEPCIONISTA')
+  @ApiOperation({
+    summary: '[ADMINISTRADOR, RECEPCIONISTA] Lista todos los grupos con sus horarios y cupos',
+  })
   @ApiQuery({ name: 'id_periodo', required: false, type: Number })
   @ApiQuery({ name: 'id_materia', required: false, type: Number })
   @ApiQuery({ name: 'id_docente', required: false, type: Number })
@@ -126,16 +151,6 @@ export class GruposController {
     });
   }
 
-  @ApiExcludeEndpoint()
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMINISTRADOR', 'RECEPCIONISTA', 'DOCENTE', 'ESTUDIANTE')
-  @ApiOperation({ summary: '[ADMINISTRADOR, RECEPCIONISTA, DOCENTE, ESTUDIANTE] Obtiene un grupo por su ID' })
-  @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.gruposService.findOne(id);
-  }
-
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('DOCENTE', 'RECEPCIONISTA', 'ADMINISTRADOR')
@@ -150,26 +165,15 @@ export class GruposController {
     return this.gruposService.findEstudiantes(id, req.user);
   }
 
-  @ApiExcludeEndpoint()
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: '[ADMINISTRADOR] Actualiza un grupo' })
+  @ApiOperation({ summary: '[ADMINISTRADOR] Actualiza aula, docente, código o cupo de un grupo' })
   @Patch(':id')
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateGrupoDto: UpdateGrupoDto,
   ) {
     return this.gruposService.update(id, updateGrupoDto);
-  }
-
-  @ApiExcludeEndpoint()
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: '[ADMINISTRADOR] Elimina un grupo (si no tiene inscripciones)' })
-  @Delete(':id')
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.gruposService.remove(id);
   }
 }

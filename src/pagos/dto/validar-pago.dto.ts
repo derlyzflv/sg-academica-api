@@ -1,20 +1,20 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsInt, IsPositive } from 'class-validator';
+import { IsIn } from 'class-validator';
 import { EstadoValidacionPago } from '../../generated/prisma/enums.js';
+
+const ESTADOS_RESOLUCION = [
+  EstadoValidacionPago.APROBADO,
+  EstadoValidacionPago.RECHAZADO,
+] as const;
 
 export class ValidarPagoDto {
   @ApiProperty({
-    example: 1,
-    description: 'ID del usuario (recepcionista/administrador) que valida el pago',
-  })
-  @IsInt()
-  @IsPositive()
-  id_validado_por: number;
-
-  @ApiProperty({
-    enum: EstadoValidacionPago,
+    enum: ESTADOS_RESOLUCION,
     example: EstadoValidacionPago.APROBADO,
+    description: 'Resultado de la validación del pago (APROBADO o RECHAZADO)',
   })
-  @IsEnum(EstadoValidacionPago)
+  @IsIn(ESTADOS_RESOLUCION, {
+    message: 'estado_validacion debe ser APROBADO o RECHAZADO',
+  })
   estado_validacion: EstadoValidacionPago;
 }

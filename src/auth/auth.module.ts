@@ -7,22 +7,22 @@ import { AuthService } from './auth.service.js';
 import { LocalStrategy } from './strategies/local.strategy.js';
 import { JwtStrategy } from './strategies/jwt.strategy.js';
 import { UsuariosModule } from '../usuarios/usuarios.module.js';
-import { DocentesModule } from '../docentes/docentes.module.js';
 
 @Module({
   imports: [
     UsuariosModule,
-    DocentesModule,
     PassportModule.register({ defaultStrategy: 'local' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         secret: configService.getOrThrow<string>('JWT_SECRET'),
+        // secretOrKey: configService.get('JWT_SECRET', { infer: true }),
+
         signOptions: {
           expiresIn: configService.get<string>(
             'JWT_EXPIRES_IN',
-            '8h',
+            { infer: true }
           ) as JwtSignOptions['expiresIn'],
         },
       }),
@@ -32,4 +32,4 @@ import { DocentesModule } from '../docentes/docentes.module.js';
   providers: [AuthService, LocalStrategy, JwtStrategy],
   exports: [AuthService, PassportModule],
 })
-export class AuthModule {}
+export class AuthModule { }

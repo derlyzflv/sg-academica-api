@@ -78,6 +78,13 @@ export class EntregasService {
   }
 
   async findMiEntrega(idTarea: number, idEstudiante: number) {
+    const tarea = await this.prisma.tarea.findUnique({
+      where: { id: idTarea },
+    });
+    if (!tarea) {
+      throw new NotFoundException(`La tarea con id ${idTarea} no existe`);
+    }
+
     const entrega = await this.prisma.entrega.findUnique({
       where: {
         id_tarea_id_estudiante: {

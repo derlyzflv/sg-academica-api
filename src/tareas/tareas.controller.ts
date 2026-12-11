@@ -10,7 +10,12 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
 import { TareasService } from './tareas.service.js';
 import { CreateTareaDto } from './dto/create-tarea.dto.js';
 import { UpdateTareaDto } from './dto/update-tarea.dto.js';
@@ -27,7 +32,15 @@ export class TareasController {
   constructor(private readonly tareasService: TareasService) { }
 
   @Roles('DOCENTE')
-  @ApiOperation({ summary: '[DOCENTE] Publica una tarea en un grupo' })
+  @ApiOperation({
+    summary: '[DOCENTE] Publica una nueva tarea en un grupo que tiene asignado',
+  })
+  @ApiParam({
+    name: 'idGrupo',
+    type: Number,
+    description:
+      'ID del grupo académico (proviene de GET /grupos/mis-grupos, NO es el ID de la tarea)',
+  })
   @Post('grupos/:idGrupo/tareas')
   @HttpCode(201)
   create(
@@ -39,7 +52,16 @@ export class TareasController {
   }
 
   @Roles('DOCENTE', 'ESTUDIANTE')
-  @ApiOperation({ summary: '[DOCENTE, ESTUDIANTE] Lista las tareas de un grupo' })
+  @ApiOperation({
+    summary:
+      '[DOCENTE, ESTUDIANTE] Lista las tareas de un grupo (solo docente encargado o estudiante inscrito activo)',
+  })
+  @ApiParam({
+    name: 'idGrupo',
+    type: Number,
+    description:
+      'ID del grupo académico (proviene de GET /grupos/mis-grupos, NO es el ID de la tarea)',
+  })
   @Get('grupos/:idGrupo/tareas')
   @HttpCode(200)
   findByGrupo(
@@ -50,7 +72,14 @@ export class TareasController {
   }
 
   @Roles('DOCENTE')
-  @ApiOperation({ summary: '[DOCENTE] Edita una tarea (título, instrucciones o fecha límite)' })
+  @ApiOperation({
+    summary: '[DOCENTE] Edita una tarea propia (título, instrucciones o fecha límite)',
+  })
+  @ApiParam({
+    name: 'id',
+    type: Number,
+    description: 'ID de la tarea a editar (proviene de GET /grupos/:idGrupo/tareas)',
+  })
   @Patch('tareas/:id')
   update(
     @Param('id', ParseIntPipe) id: number,

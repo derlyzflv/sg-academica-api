@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -6,12 +7,11 @@ import {
 } from '@nestjs/common';
 import { CreatePagoDto } from './dto/create-pago.dto.js';
 import { PagarPasarelaDto } from './dto/pagar-pasarela.dto.js';
-import { UpdatePagoDto } from './dto/update-pago.dto.js';
-import { ValidarPagoDto } from './dto/validar-pago.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { ObligacionesService } from '../obligaciones/obligaciones.service.js';
 import { UsuariosService } from '../usuarios/usuarios.service.js';
+import { EstudiantesService } from '../estudiantes/estudiantes.service.js';
 import { MockpayService } from './gateways/mockpay/mockpay.service.js';
 import { DatosPagoDto } from './dto/datos-pago.dto.js';
 import {
@@ -46,6 +46,7 @@ export class PagosService {
     private readonly prisma: PrismaService,
     private readonly obligacionesService: ObligacionesService,
     private readonly usuariosService: UsuariosService,
+    private readonly estudiantesService: EstudiantesService,
     private readonly mockpayService: MockpayService,
   ) { }
 
@@ -143,14 +144,23 @@ export class PagosService {
   }
 
   async create(createPagoDto: CreatePagoDto) {
-    const { id_obligacion, referencia } = createPagoDto;
+    const { id_obligacion, monto, metodo_pago, referencia } = createPagoDto;
 
     const obligacion = await this.obligacionesService.findOne(id_obligacion);
     this.validarObligacionPagable(obligacion);
 
+    const montoObligacion = Number(obligacion.monto);
+    if (Number(monto) !== montoObligacion) {
+      throw new BadRequestException(
+        `El monto enviado (${monto}) debe coincidir con el monto de la obligación (${montoObligacion})`,
+      );
+    }
+
     return await this.prisma.pago.create({
       data: {
-        ...createPagoDto,
+        id_obligacion,
+        monto,
+        metodo_pago,
         ...(referencia !== undefined && { referencia }),
       },
       include: pagoInclude,
@@ -167,6 +177,10 @@ export class PagosService {
   ) {
     const id_estudiante =
       user?.rol === Rol.ESTUDIANTE ? user.id : filtros?.id_estudiante;
+
+    if (user?.rol !== Rol.ESTUDIANTE && id_estudiante !== undefined) {
+      await this.estudiantesService.findOne(id_estudiante);
+    }
 
     return await this.prisma.pago.findMany({
       orderBy: { fecha_pago: 'desc' },
@@ -202,51 +216,43 @@ export class PagosService {
     return pago;
   }
 
-  async validar(id: number, validarPagoDto: ValidarPagoDto) {
+  async validar(
+    id: number,
+    estadoValidacion: EstadoValidacionPago,
+    idValidadoPor: number,
+  ) {
     const pago = await this.findOne(id);
-    const validador = await this.usuariosService.findOne(validarPagoDto.id_validado_por);
-    if (validador.rol !== Rol.ADMINISTRADOR && validador.rol !== Rol.RECEPCIONISTA) {
-      throw new ConflictException(
-        `El usuario con id ${validarPagoDto.id_validado_por} no tiene permiso`,
+    if (pago.estado_validacion === EstadoValidacionPago.APROBADO) {
+      throw new ConflictException(`El pago con id ${id} ya fue aprobado`);
+    }
+
+    const validador = await this.usuariosService.findOne(idValidadoPor);
+    if (
+      validador.rol !== Rol.ADMINISTRADOR &&
+      validador.rol !== Rol.RECEPCIONISTA
+    ) {
+      throw new ForbiddenException(
+        `El usuario con id ${idValidadoPor} no tiene permiso para validar pagos`,
       );
     }
 
     return await this.prisma.$transaction(async (tx) => {
-      const pagoActualizado = await tx.pago.update({
-        where: { id },
-        data: {
-          estado_validacion: validarPagoDto.estado_validacion,
-          id_validado_por: validarPagoDto.id_validado_por,
-          fecha_validacion: new Date(),
-        },
-        include: pagoInclude,
-      });
-
-      if (validarPagoDto.estado_validacion === EstadoValidacionPago.APROBADO) {
+      if (estadoValidacion === EstadoValidacionPago.APROBADO) {
         await tx.obligacion.update({
           where: { id: pago.id_obligacion },
           data: { estado: EstadoObligacion.PAGADO },
         });
       }
 
-      return pagoActualizado;
-    });
-  }
-
-  async update(id: number, updatePagoDto: UpdatePagoDto) {
-    await this.findOne(id);
-    return await this.prisma.pago.update({
-      where: { id },
-      data: updatePagoDto,
-      include: pagoInclude,
-    });
-  }
-
-  async remove(id: number) {
-    await this.findOne(id);
-    return await this.prisma.pago.delete({
-      where: { id },
-      include: pagoInclude,
+      return await tx.pago.update({
+        where: { id },
+        data: {
+          estado_validacion: estadoValidacion,
+          id_validado_por: idValidadoPor,
+          fecha_validacion: new Date(),
+        },
+        include: pagoInclude,
+      });
     });
   }
 

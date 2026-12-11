@@ -1,4 +1,4 @@
 import { PartialType } from '@nestjs/swagger';
-import { CreateHorarioDto } from './create-horario.dto.js';
+import { HorarioBloqueDto } from './horario-bloque.dto.js';
 
-export class UpdateHorarioDto extends PartialType(CreateHorarioDto) {}
+export class UpdateHorarioDto extends PartialType(HorarioBloqueDto) {}

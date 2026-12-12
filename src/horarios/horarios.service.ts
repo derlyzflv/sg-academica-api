@@ -169,6 +169,32 @@ export class HorariosService {
     return parseados;
   }
 
+  async validarCambioGrupo(params: {
+    id_docente: number;
+    id_periodo: number;
+    aula: string;
+    horarios: {
+      id: number;
+      dia_semana: DiaSemana;
+      hora_inicio: Date;
+      hora_fin: Date;
+    }[];
+  }) {
+    for (const h of params.horarios) {
+      await this.validarCruces(
+        {
+          id_docente: params.id_docente,
+          id_periodo: params.id_periodo,
+          aula: params.aula,
+          dia_semana: h.dia_semana,
+          hora_inicio: h.hora_inicio,
+          hora_fin: h.hora_fin,
+        },
+        h.id,
+      );
+    }
+  }
+
   async create(createHorarioDto: CreateHorarioDto) {
     const { id_grupo, dia_semana, hora_inicio, hora_fin } = createHorarioDto;
 
@@ -209,17 +235,6 @@ export class HorariosService {
     });
   }
 
-  async findAll(id_grupo?: number, dia_semana?: DiaSemana) {
-    return await this.prisma.horario.findMany({
-      orderBy: [{ dia_semana: 'asc' }, { hora_inicio: 'asc' }],
-      where: {
-        ...(id_grupo !== undefined && { id_grupo }),
-        ...(dia_semana !== undefined && { dia_semana }),
-      },
-      include: horarioInclude,
-    });
-  }
-
   async findOne(id: number) {
     const horario = await this.prisma.horario.findUnique({
       where: { id },
@@ -234,7 +249,6 @@ export class HorariosService {
   async update(id: number, updateHorarioDto: UpdateHorarioDto) {
     const actual = await this.findOne(id);
 
-    const id_grupo = updateHorarioDto.id_grupo ?? actual.id_grupo;
     const dia_semana = updateHorarioDto.dia_semana ?? actual.dia_semana;
     const horaInicioDate = updateHorarioDto.hora_inicio
       ? this.parseHora(updateHorarioDto.hora_inicio)
@@ -244,10 +258,10 @@ export class HorariosService {
       : actual.hora_fin;
 
     const grupo = await this.prisma.grupo.findUnique({
-      where: { id: id_grupo },
+      where: { id: actual.id_grupo },
     });
     if (!grupo) {
-      throw new NotFoundException(`El grupo con id ${id_grupo} no existe`);
+      throw new NotFoundException(`El grupo con id ${actual.id_grupo} no existe`);
     }
 
     if (horaFinDate <= horaInicioDate) {
@@ -258,7 +272,7 @@ export class HorariosService {
 
     await this.validarCruces(
       {
-        id_grupo,
+        id_grupo: actual.id_grupo,
         id_docente: grupo.id_docente,
         id_periodo: grupo.id_periodo,
         aula: grupo.aula,
@@ -272,7 +286,6 @@ export class HorariosService {
     return await this.prisma.horario.update({
       where: { id },
       data: {
-        id_grupo,
         dia_semana,
         hora_inicio: horaInicioDate,
         hora_fin: horaFinDate,

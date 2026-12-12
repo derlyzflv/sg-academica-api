@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -14,9 +15,7 @@ import { PeriodosService } from '../periodos/periodos.service.js';
 import { PagosService } from '../pagos/pagos.service.js';
 import { MatriculasService } from '../matriculas/matriculas.service.js';
 import { CreatePostulanteDto } from './dto/create-postulante.dto.js';
-import { AprobarPostulanteDto } from './dto/aprobar-postulante.dto.js';
 import { DatosPagoDto } from '../pagos/dto/datos-pago.dto.js';
-import { ValidarPagoDto } from '../pagos/dto/validar-pago.dto.js';
 import {
   ConceptoObligacion,
   EstadoUsuario,
@@ -47,8 +46,10 @@ export class PostulantesService {
   async registrar(dto: RegistrarPostulanteInput) {
     const periodo = await this.periodosService.findActivo();
 
-    const fechaEmision = new Date(periodo.fecha_inicio);
-    const fechaVencimiento = new Date(periodo.fecha_inicio);
+    const ahora = new Date();
+    const inicioPeriodo = new Date(periodo.fecha_inicio);
+    const fechaEmision = ahora > inicioPeriodo ? ahora : inicioPeriodo;
+    const fechaVencimiento = new Date(fechaEmision);
     fechaVencimiento.setDate(fechaVencimiento.getDate() + 15);
 
     return await this.prisma.$transaction(
@@ -111,7 +112,11 @@ export class PostulantesService {
     return this.usuariosService.findPostulantesPendientes(filtros);
   }
 
-  async validarPago(id: number, dto: ValidarPagoDto) {
+  async validarPago(
+    id: number,
+    estadoValidacion: EstadoValidacionPago,
+    idValidadoPor: number,
+  ) {
     const pago = await this.prisma.pago.findFirst({
       where: {
         estado_validacion: EstadoValidacionPago.PENDIENTE,
@@ -136,20 +141,21 @@ export class PostulantesService {
       );
     }
 
-    return this.pagosService.validar(pago.id, dto);
+    return this.pagosService.validar(pago.id, estadoValidacion, idValidadoPor);
   }
 
-  async aprobar(id: number, dto: AprobarPostulanteDto) {
-    const aprobador = await this.usuariosService.findOne(dto.id_aprobado_por);
-    if (aprobador.rol !== Rol.RECEPCIONISTA) {
-      throw new ConflictException(
-        `El usuario con id ${dto.id_aprobado_por} no tiene permiso para aprobar postulantes`,
+  async aprobar(id: number, idAprobadoPor: number) {
+    const aprobador = await this.usuariosService.findOne(idAprobadoPor);
+    if (
+      aprobador.rol !== Rol.RECEPCIONISTA &&
+      aprobador.rol !== Rol.ADMINISTRADOR
+    ) {
+      throw new ForbiddenException(
+        `El usuario con id ${idAprobadoPor} no tiene permiso para aprobar postulantes`,
       );
     }
 
     const periodo = await this.periodosService.findActivo();
-
-    const year = new Date().getFullYear();
 
     return await this.prisma.$transaction(async (tx) => {
       const postulante = await this.usuariosService.findPostulanteById(id, tx);
@@ -161,12 +167,14 @@ export class PostulantesService {
       }
 
       const tienePagoVerificado = postulante.estudiante?.obligaciones.some(
-        (o) => o.pago?.estado_validacion === EstadoValidacionPago.APROBADO,
+        (o) =>
+          o.concepto === ConceptoObligacion.MATRICULA &&
+          o.pago?.estado_validacion === EstadoValidacionPago.APROBADO,
       );
 
       if (!tienePagoVerificado) {
         throw new ConflictException(
-          'No se puede aprobar al postulante porque su pago aún no está verificado',
+          'No se puede aprobar al postulante porque su pago de matrícula aún no está verificado',
         );
       }
 
@@ -184,7 +192,7 @@ export class PostulantesService {
 
       return await this.usuariosService.aprobarPostulante(
         id,
-        dto.id_aprobado_por,
+        idAprobadoPor,
         tx,
       );
     });

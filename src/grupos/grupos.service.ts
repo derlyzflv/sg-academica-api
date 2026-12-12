@@ -28,7 +28,11 @@ const grupoInclude = {
     orderBy: [{ dia_semana: 'asc' }, { hora_inicio: 'asc' }],
   },
   _count: {
-    select: { inscripciones: true },
+    select: {
+      inscripciones: {
+        where: { estado: EstadoInscripcion.ACTIVA },
+      },
+    },
   },
 } satisfies Prisma.GrupoInclude;
 
@@ -142,16 +146,7 @@ export class GruposService {
           id_materia: filtros.id_materia,
         }),
       },
-      include: {
-        ...grupoInclude,
-        _count: {
-          select: {
-            inscripciones: {
-              where: { estado: EstadoInscripcion.ACTIVA },
-            },
-          },
-        },
-      },
+      include: grupoInclude,
     });
 
     return grupos
@@ -211,7 +206,29 @@ export class GruposService {
   }
 
   async update(id: number, updateGrupoDto: UpdateGrupoDto) {
-    await this.findOne(id);
+    const actual = await this.findOne(id);
+    const inscritosActivos = actual._count.inscripciones;
+
+    if (
+      inscritosActivos > 0 &&
+      ((updateGrupoDto.id_materia !== undefined &&
+        updateGrupoDto.id_materia !== actual.id_materia) ||
+        (updateGrupoDto.id_periodo !== undefined &&
+          updateGrupoDto.id_periodo !== actual.id_periodo))
+    ) {
+      throw new ConflictException(
+        'No se puede cambiar la materia ni el periodo de un grupo que ya tiene estudiantes inscritos',
+      );
+    }
+
+    if (
+      updateGrupoDto.cupo_maximo !== undefined &&
+      updateGrupoDto.cupo_maximo < inscritosActivos
+    ) {
+      throw new ConflictException(
+        `El cupo_maximo (${updateGrupoDto.cupo_maximo}) no puede ser menor a los estudiantes actualmente inscritos (${inscritosActivos})`,
+      );
+    }
 
     if (updateGrupoDto.id_materia !== undefined) {
       await this.materiasService.findOne(updateGrupoDto.id_materia);
@@ -223,30 +240,49 @@ export class GruposService {
       await this.docentesService.findOne(updateGrupoDto.id_docente);
     }
 
+    const nuevoDocente = updateGrupoDto.id_docente ?? actual.id_docente;
+    const nuevoPeriodo = updateGrupoDto.id_periodo ?? actual.id_periodo;
+    const nuevaAula =
+      updateGrupoDto.aula !== undefined
+        ? updateGrupoDto.aula.trim().toUpperCase()
+        : actual.aula;
+
+    const cambioHorarioContexto =
+      nuevoDocente !== actual.id_docente ||
+      nuevoPeriodo !== actual.id_periodo ||
+      nuevaAula !== actual.aula;
+
+    if (cambioHorarioContexto && actual.horarios.length > 0) {
+      await this.horariosService.validarCambioGrupo({
+        id_docente: nuevoDocente,
+        id_periodo: nuevoPeriodo,
+        aula: nuevaAula,
+        horarios: actual.horarios,
+      });
+    }
+
     return await this.prisma.grupo.update({
       where: { id },
       data: {
-        ...updateGrupoDto,
+        ...(updateGrupoDto.id_materia !== undefined && {
+          id_materia: updateGrupoDto.id_materia,
+        }),
+        ...(updateGrupoDto.id_periodo !== undefined && {
+          id_periodo: updateGrupoDto.id_periodo,
+        }),
+        ...(updateGrupoDto.id_docente !== undefined && {
+          id_docente: updateGrupoDto.id_docente,
+        }),
+        ...(updateGrupoDto.cupo_maximo !== undefined && {
+          cupo_maximo: updateGrupoDto.cupo_maximo,
+        }),
         ...(updateGrupoDto.codigo !== undefined && {
           codigo: updateGrupoDto.codigo.trim().toUpperCase(),
         }),
         ...(updateGrupoDto.aula !== undefined && {
-          aula: updateGrupoDto.aula.trim().toUpperCase(),
+          aula: nuevaAula,
         }),
       },
-      include: grupoInclude,
-    });
-  }
-
-  async remove(id: number) {
-    const grupo = await this.findOne(id);
-    if (grupo._count.inscripciones > 0) {
-      throw new ConflictException(
-        `No se puede eliminar el grupo ${id} porque tiene inscripciones asociadas`,
-      );
-    }
-    return await this.prisma.grupo.delete({
-      where: { id },
       include: grupoInclude,
     });
   }

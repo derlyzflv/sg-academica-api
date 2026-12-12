@@ -1,64 +1,37 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import { PrismaService } from '../prisma/prisma.service.js';
 import { UsuariosService } from '../usuarios/usuarios.service.js';
-import { DocentesService } from '../docentes/docentes.service.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { MyUpdateDto } from './dto/my-update.dto.js';
 import { EstadoUsuario, Rol } from '../generated/prisma/enums.js';
 
-export interface AuthenticatedUser {
+export interface JwtPayload {
+  sub: number;
   id: number;
   email: string;
   rol: Rol;
-  nombre_completo: string;
 }
 
 @Injectable()
 export class AuthService {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly usuariosService: UsuariosService,
-    private readonly docentesService: DocentesService,
   ) { }
 
-  async register(dto: RegisterDto) {
-    const { especialidad, fecha_contratacion, ...usuarioData } = dto;
+  register(dto: RegisterDto) {
+    return this.usuariosService.create(dto);
+  }
 
-    if (dto.rol === Rol.DOCENTE) {
-      return await this.prisma.$transaction(async (tx) => {
-        const usuario = await this.usuariosService.create(
-          {
-            ...usuarioData,
-            estado_operativo: EstadoUsuario.ACTIVO,
-          },
-          tx,
-        );
-
-        const docente = await this.docentesService.createRegistro(
-          {
-            id: usuario.id,
-            especialidad: especialidad!,
-            fecha_contratacion: fecha_contratacion!,
-          },
-          tx,
-        );
-
-        return { ...usuario, docente };
-      });
-    }
-
-    return await this.usuariosService.create({
-      ...usuarioData,
-      estado_operativo: EstadoUsuario.ACTIVO,
-    });
+  myUpdate(user: any, dto: MyUpdateDto) {
+    return this.usuariosService.updatePerfil(user.id, user.rol, dto);
   }
 
   async validateUser(
     email: string,
     password: string,
-  ): Promise<AuthenticatedUser | null> {
+  ): Promise<any> {
     const user = await this.usuariosService.findByEmail(email);
     if (!user || !(await bcrypt.compare(password, user.password))) {
       return null;
@@ -73,16 +46,16 @@ export class AuthService {
       );
     }
 
-    return {
-      id: user.id,
-      email: user.email,
-      rol: user.rol,
-      nombre_completo: user.nombre_completo,
-    };
+    const {
+      password: _password,
+      fecha_eliminacion: _fechaEliminacion,
+      ...result
+    } = user;
+    return result;
   }
 
-  login(user: AuthenticatedUser) {
-    const payload = {
+  async login(user: any) {
+    const payload: JwtPayload = {
       sub: user.id,
       id: user.id,
       email: user.email,
@@ -90,8 +63,13 @@ export class AuthService {
     };
 
     return {
-      access_token: this.jwtService.sign(payload),
-      usuario: user,
+      access_token: await this.jwtService.signAsync(payload),
+      usuario: {
+        id: user.id,
+        email: user.email,
+        rol: user.rol,
+        nombre_completo: user.nombre_completo,
+      },
     };
   }
 }

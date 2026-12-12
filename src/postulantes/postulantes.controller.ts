@@ -15,7 +15,7 @@ import { ApiOperation, ApiQuery, ApiTags, ApiBearerAuth } from '@nestjs/swagger'
 import { PostulantesService } from './postulantes.service.js';
 import { CreatePostulantePasarelaDto } from './dto/create-postulante-pasarela.dto.js';
 import { CreatePostulanteCajaDto } from './dto/create-postulante-caja.dto.js';
-import { ValidarPagoPostulanteDto } from './dto/validar-pago-postulante.dto.js';
+import { ValidarPagoDto } from '../pagos/dto/validar-pago.dto.js';
 import {
   EstadoValidacionPago,
   MetodoPago,
@@ -36,7 +36,13 @@ export class PostulantesController {
   @HttpCode(201)
   registrarPasarela(@Body() dto: CreatePostulantePasarelaDto) {
     return this.postulantesService.registrar({
-      ...dto,
+      email: dto.email,
+      password: dto.password,
+      nombre_completo: dto.nombre_completo,
+      tutor: dto.tutor,
+      monto: dto.monto,
+      currency: dto.currency,
+      datos_pago: dto.datos_pago,
       metodo_pago: MetodoPago.PASARELA,
     });
   }
@@ -48,16 +54,21 @@ export class PostulantesController {
   @HttpCode(201)
   registrarCaja(@Body() dto: CreatePostulanteCajaDto) {
     return this.postulantesService.registrar({
-      ...dto,
+      email: dto.email,
+      password: dto.password,
+      nombre_completo: dto.nombre_completo,
+      tutor: dto.tutor,
+      monto: dto.monto,
+      referencia: dto.referencia,
       metodo_pago: dto.metodo_pago ?? MetodoPago.EFECTIVO,
     });
   }
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('RECEPCIONISTA')
+  @Roles('RECEPCIONISTA', 'ADMINISTRADOR')
   @ApiOperation({
-    summary: '[Público] Lista los postulantes pendientes con el estado de su pago',
+    summary: '[RECEPCIONISTA, ADMINISTRADOR] Lista los postulantes pendientes con el estado de su pago',
   })
   @ApiQuery({
     name: 'metodo_pago',
@@ -93,35 +104,36 @@ export class PostulantesController {
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('RECEPCIONISTA')
+  @Roles('RECEPCIONISTA', 'ADMINISTRADOR')
   @ApiOperation({
-    summary: 'Valida (aprueba o rechaza) el pago pendiente de un postulante',
+    summary:
+      '[RECEPCIONISTA, ADMINISTRADOR] Valida (aprueba o rechaza) el pago pendiente de un postulante',
   })
   @Patch(':id/validar-pago')
   validarPago(
     @Param('id', ParseIntPipe) id: number,
-    @Body() validarPagoDto: ValidarPagoPostulanteDto,
+    @Body() validarPagoDto: ValidarPagoDto,
     @Req() req: { user: { id: number } },
   ) {
-    return this.postulantesService.validarPago(id, {
-      ...validarPagoDto,
-      id_validado_por: req.user.id,
-    });
+    return this.postulantesService.validarPago(
+      id,
+      validarPagoDto.estado_validacion,
+      req.user.id,
+    );
   }
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('RECEPCIONISTA')
+  @Roles('RECEPCIONISTA', 'ADMINISTRADOR')
   @ApiOperation({
-    summary: '[Público] Aprueba un postulante pendiente (solo si su pago está verificado)',
+    summary:
+      '[RECEPCIONISTA, ADMINISTRADOR] Aprueba un postulante pendiente (solo si su pago de matrícula está verificado)',
   })
   @Patch(':id/aprobar')
   aprobar(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: { user: { id: number } },
   ) {
-    return this.postulantesService.aprobar(id, {
-      id_aprobado_por: req.user.id,
-    });
+    return this.postulantesService.aprobar(id, req.user.id);
   }
 }

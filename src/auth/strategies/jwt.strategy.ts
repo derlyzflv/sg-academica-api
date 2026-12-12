@@ -2,14 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { Rol } from '../../generated/prisma/enums.js';
 import type { EnvVars } from '../../config/env.validation.js';
 
-interface JwtPayload {
-  sub: number;
-  email: string;
-  rol: Rol;
-}
+import type { JwtPayload } from '../auth.service.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {

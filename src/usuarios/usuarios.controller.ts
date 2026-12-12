@@ -1,77 +1,78 @@
-import { Controller, Get, HttpCode, Post, Put, Body, Patch, Param, Delete, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { UsuariosService } from './usuarios.service.js';
-import { CreateUsuarioDto } from './dto/create-usuario.dto.js';
-import { CreatePostulanteDto } from './dto/create-postulante.dto.js';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto.js';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { EstadoUsuario, Rol } from '../generated/prisma/enums.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
+
 @ApiTags('usuarios')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMINISTRADOR')
 @Controller('usuarios')
 export class UsuariosController {
   constructor(private readonly usuariosService: UsuariosService) { }
-  /*
-    @ApiBearerAuth()
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('ADMINISTRADOR')
-    @ApiOperation({ summary: '[ADMINISTRADOR] Registra un nuevo usuario' })
-    @Post()
-    @HttpCode(201)
-    create(@Body() createUsuarioDto: CreateUsuarioDto) {
-      return this.usuariosService.create(createUsuarioDto);
-    }*/
-  /*
-    @ApiOperation({ summary: '[Público] Registra un nuevo postulante (ESTUDIANTE / PENDIENTE)' })
-    @Post('postulante')
-    @HttpCode(201)
-    createPostulante(@Body() createPostulanteDto: CreatePostulanteDto) {
-      return this.usuariosService.createPostulante(createPostulanteDto);
-    }*/
 
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: '[ADMINISTRADOR] Lista todos los usuarios' })
+  @ApiOperation({
+    summary:
+      '[ADMINISTRADOR] Lista usuarios con filtros opcionales (incluye INACTIVO si se filtra por estado_operativo)',
+  })
+  @ApiQuery({ name: 'rol', required: false, enum: Rol })
+  @ApiQuery({ name: 'estado_operativo', required: false, enum: EstadoUsuario })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Buscar por nombre completo o email',
+  })
   @Get()
   @HttpCode(200)
-  findAll() {
-    return this.usuariosService.findAll();
+  findAll(
+    @Query('rol') rol?: Rol,
+    @Query('estado_operativo') estado_operativo?: EstadoUsuario,
+    @Query('search') search?: string,
+  ) {
+    return this.usuariosService.findAll({ rol, estado_operativo, search });
   }
-  /*
-    @ApiOperation({ summary: '[Público] Obtiene un usuario por su ID' })
-    @Get(':id')
-    findOne(@Param('id') id: string) {
-      return this.usuariosService.findOne(+id);
-    }*/
-  /*
-    @ApiBearerAuth()
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles('ADMINISTRADOR')
-    @ApiOperation({ summary: '[ADMINISTRADOR] Actualiza los datos de un usuario' })
-    @Patch(':id')
-    update(
-      @Param('id') id: string,
-      @Body() updateUsuarioDto: UpdateUsuarioDto
-    ) {
-      return this.usuariosService.update(+id, updateUsuarioDto);
-    }*/
 
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: '[ADMINISTRADOR] Elimina un usuario' })
+  @ApiOperation({
+    summary:
+      '[ADMINISTRADOR] Actualiza credenciales, datos básicos o estado_operativo de un usuario',
+  })
+  @Patch(':id')
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateUsuarioDto: UpdateUsuarioDto,
+  ) {
+    return this.usuariosService.update(id, updateUsuarioDto);
+  }
+
+  @ApiOperation({ summary: '[ADMINISTRADOR] Desactiva (soft delete) un usuario' })
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.usuariosService.remove(+id);
+  remove(@Param('id', ParseIntPipe) id: number) {
+    return this.usuariosService.remove(id);
   }
 
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMINISTRADOR')
-  @ApiOperation({ summary: '[ADMINISTRADOR] Restaura un usuario' })
+  @ApiOperation({ summary: '[ADMINISTRADOR] Restaura un usuario eliminado' })
   @Patch(':id/restore')
-  restore(@Param('id') id: string) {
-    return this.usuariosService.restore(+id);
+  restore(@Param('id', ParseIntPipe) id: number) {
+    return this.usuariosService.restore(id);
   }
 }

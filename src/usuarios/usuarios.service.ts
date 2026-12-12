@@ -1,7 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { CreateUsuarioDto } from './dto/create-usuario.dto.js';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreatePostulanteDto } from './dto/create-postulante.dto.js';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto.js';
+import { RegisterDto } from '../auth/dto/register.dto.js';
+import { MyUpdateDto } from '../auth/dto/my-update.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import {
@@ -34,6 +39,7 @@ export const postulanteSelect = {
       },
       obligaciones: {
         select: {
+          concepto: true,
           descripcion: true,
           monto: true,
           estado: true,
@@ -55,14 +61,44 @@ export const postulanteSelect = {
 export class UsuariosService {
   constructor(private readonly prisma: PrismaService) { }
 
-  async create(
-    createUsuarioDto: CreateUsuarioDto,
+  private async verificarEmailDisponible(
+    email: string,
+    excludeId?: number,
     tx: Prisma.TransactionClient = this.prisma,
   ) {
-    const passwordHash = await bcrypt.hash(createUsuarioDto.password, 10);
-    return await tx.usuario.create({
-      data: { ...createUsuarioDto, password: passwordHash },
-      select: { id: true, email: true, rol: true, nombre_completo: true },
+    const existente = await tx.usuario.findUnique({ where: { email } });
+    if (existente && existente.id !== excludeId) {
+      throw new ConflictException(`El email ${email} ya está en uso`);
+    }
+  }
+
+  async create(dto: RegisterDto) {
+    await this.verificarEmailDisponible(dto.email);
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+
+    return await this.prisma.usuario.create({
+      data: {
+        email: dto.email,
+        nombre_completo: dto.nombre_completo,
+        rol: dto.rol,
+        password: passwordHash,
+        estado_operativo: EstadoUsuario.ACTIVO,
+        ...(dto.rol === Rol.DOCENTE && {
+          docente: {
+            create: {
+              especialidad: dto.especialidad!,
+              fecha_contratacion: new Date(dto.fecha_contratacion!),
+            },
+          },
+        }),
+      },
+      select: {
+        id: true,
+        email: true,
+        rol: true,
+        nombre_completo: true,
+        ...(dto.rol === Rol.DOCENTE && { docente: true }),
+      },
     });
   }
 
@@ -70,10 +106,12 @@ export class UsuariosService {
     createPostulanteDto: CreatePostulanteDto,
     tx: Prisma.TransactionClient = this.prisma,
   ) {
+    await this.verificarEmailDisponible(createPostulanteDto.email, undefined, tx);
     const passwordHash = await bcrypt.hash(createPostulanteDto.password, 10);
     return await tx.usuario.create({
       data: {
-        ...createPostulanteDto,
+        email: createPostulanteDto.email,
+        nombre_completo: createPostulanteDto.nombre_completo,
         password: passwordHash,
         rol: Rol.ESTUDIANTE,
         estado_operativo: EstadoUsuario.PENDIENTE,
@@ -88,12 +126,26 @@ export class UsuariosService {
     });
   }
 
-  // activos
-  async findAll() {
+  async findAll(filtros?: {
+    rol?: Rol;
+    estado_operativo?: EstadoUsuario;
+    search?: string;
+  }) {
+    const { rol, estado_operativo, search } = filtros ?? {};
+
     return await this.prisma.usuario.findMany({
       orderBy: { id: 'asc' },
       where: {
-        fecha_eliminacion: null,
+        ...(rol && { rol }),
+        ...(estado_operativo
+          ? { estado_operativo }
+          : { fecha_eliminacion: null }),
+        ...(search && {
+          OR: [
+            { nombre_completo: { contains: search, mode: 'insensitive' } },
+            { email: { contains: search, mode: 'insensitive' } },
+          ],
+        }),
       },
       omit: { password: true, fecha_eliminacion: true },
     });
@@ -184,7 +236,64 @@ export class UsuariosService {
     return this.prisma.usuario.findUnique({ where: { email } });
   }
 
+  async updatePerfil(id: number, rol: Rol, dto: MyUpdateDto) {
+    await this.findOne(id);
+    if (dto.email) {
+      await this.verificarEmailDisponible(dto.email, id);
+    }
+
+    const password = dto.password
+      ? await bcrypt.hash(dto.password, 10)
+      : undefined;
+
+    return await this.prisma.usuario.update({
+      where: { id },
+      data: {
+        ...(dto.nombre_completo && { nombre_completo: dto.nombre_completo }),
+        ...(dto.email && { email: dto.email }),
+        ...(password && { password }),
+        ...(rol === Rol.ESTUDIANTE &&
+          dto.nombre_tutor && {
+            estudiante: {
+              update: {
+                tutor: {
+                  update: { nombre_completo: dto.nombre_tutor },
+                },
+              },
+            },
+          }),
+        ...(rol === Rol.DOCENTE &&
+          dto.especialidad && {
+            docente: {
+              update: { especialidad: dto.especialidad },
+            },
+          }),
+      },
+      select: {
+        id: true,
+        email: true,
+        rol: true,
+        nombre_completo: true,
+        ...(rol === Rol.ESTUDIANTE && {
+          estudiante: { select: { codigo_matricula: true, tutor: true } },
+        }),
+        ...(rol === Rol.DOCENTE && {
+          docente: { select: { especialidad: true, fecha_contratacion: true } },
+        }),
+      },
+    });
+  }
+
   async update(id: number, updateUsuarioDto: UpdateUsuarioDto) {
+    await this.findOne(id);
+    if (updateUsuarioDto.email) {
+      await this.verificarEmailDisponible(updateUsuarioDto.email, id);
+    }
+
+    const password = updateUsuarioDto.password
+      ? await bcrypt.hash(updateUsuarioDto.password, 10)
+      : undefined;
+
     const fechaEliminacionData =
       updateUsuarioDto.estado_operativo === EstadoUsuario.INACTIVO
         ? { fecha_eliminacion: new Date() }
@@ -195,7 +304,14 @@ export class UsuariosService {
     return await this.prisma.usuario.update({
       where: { id },
       data: {
-        ...updateUsuarioDto,
+        ...(updateUsuarioDto.email && { email: updateUsuarioDto.email }),
+        ...(updateUsuarioDto.nombre_completo && {
+          nombre_completo: updateUsuarioDto.nombre_completo,
+        }),
+        ...(updateUsuarioDto.estado_operativo && {
+          estado_operativo: updateUsuarioDto.estado_operativo,
+        }),
+        ...(password && { password }),
         ...fechaEliminacionData,
       },
       omit: { password: true },
@@ -204,6 +320,7 @@ export class UsuariosService {
 
   //soft delete
   async remove(id: number) {
+    await this.findOne(id);
     return await this.prisma.usuario.update({
       where: { id },
       data: {
@@ -215,6 +332,11 @@ export class UsuariosService {
   }
 
   async restore(id: number) {
+    const usuario = await this.prisma.usuario.findUnique({ where: { id } });
+    if (!usuario) {
+      throw new NotFoundException('el usuario con este id no existe');
+    }
+
     return await this.prisma.usuario.update({
       where: { id },
       data: {

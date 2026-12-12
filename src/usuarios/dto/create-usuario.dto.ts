@@ -1,6 +1,13 @@
-import { Rol, EstadoUsuario } from "../../generated/prisma/enums.js"
-import { IsDateString, IsEmail, IsNotEmpty, IsString, IsOptional, IsEnum, MinLength, IsNumber } from 'class-validator'
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
+import { Rol, EstadoUsuario } from '../../generated/prisma/enums.js';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsString,
+  IsOptional,
+  IsEnum,
+  MinLength,
+} from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateUsuarioDto {
 

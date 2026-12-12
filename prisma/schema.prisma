@@ -26,27 +26,66 @@ enum EstadoUsuario {
   INACTIVO
 }
 
+enum ConceptoObligacion {
+  MATRICULA
+  INSCRIPCION
+  MENSUALIDAD
+  OTRO
+}
+
+enum EstadoObligacion {
+  PENDIENTE
+  PAGADO
+  VENCIDO
+  ANULADO
+}
+
+enum MetodoPago {
+  PASARELA
+  EFECTIVO
+  TRANSFERENCIA
+}
+
+enum EstadoValidacionPago {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+}
+
+enum DiaSemana {
+  LUNES
+  MARTES
+  MIERCOLES
+  JUEVES
+  VIERNES
+  SABADO
+}
+
+enum EstadoInscripcion {
+  ACTIVA
+  ANULADA
+}
+
 model Usuario {
   id              Int  @id @default(autoincrement())
   rol             Rol
   id_aprobado_por Int?
 
-  email               String        @unique
-  password            String
-  nombres             String
-  apellidos           String
-  documento_identidad String        @unique
-  telefono            String?
-  estado_operativo    EstadoUsuario @default(PENDIENTE)
+  email            String        @unique
+  password         String
+  nombre_completo  String
+  estado_operativo EstadoUsuario @default(PENDIENTE)
 
-  fecha_creacion   DateTime  @default(now())
-  fecha_aprobacion DateTime?
+  fecha_creacion    DateTime  @default(now())
+  fecha_aprobacion  DateTime?
+  fecha_eliminacion DateTime?
 
   estudiante Estudiante?
   docente    Docente?
 
   aprobado_por          Usuario?  @relation("AprobacionPostulante", fields: [id_aprobado_por], references: [id])
   postulantes_aprobados Usuario[] @relation("AprobacionPostulante")
+  pagos_validados       Pago[]
 
   @@map("usuarios")
 }
@@ -56,8 +95,11 @@ model Estudiante {
   id_tutor         Int
   codigo_matricula String @unique
 
-  usuario Usuario @relation(fields: [id], references: [id])
-  tutor   Tutor   @relation(fields: [id_tutor], references: [id])
+  usuario      Usuario      @relation(fields: [id], references: [id])
+  tutor        Tutor        @relation(fields: [id_tutor], references: [id])
+  matriculas   Matricula[]
+  obligaciones Obligacion[]
+  entregas     Entrega[]
 
   @@map("estudiantes")
 }
@@ -68,19 +110,169 @@ model Docente {
   fecha_contratacion DateTime
 
   usuario Usuario @relation(fields: [id], references: [id])
+  grupos  Grupo[]
 
   @@map("docentes")
 }
 
 model Tutor {
-  id                  Int     @id @default(autoincrement())
-  nombres             String
-  apellidos           String
-  documento_identidad String  @unique
-  telefono            String?
-  email               String?
+  id              Int    @id @default(autoincrement())
+  nombre_completo String
 
   estudiantes Estudiante[]
 
   @@map("tutores")
+}
+
+model Periodo {
+  id              Int      @id @default(autoincrement())
+  nombre          String
+  fecha_inicio    DateTime @db.Date
+  fecha_fin       DateTime @db.Date
+  limite_creditos Int
+  estado          Boolean  @default(true)
+
+  matriculas Matricula[]
+  grupos     Grupo[]
+
+  @@map("periodos")
+}
+
+model Materia {
+  id                Int     @id @default(autoincrement())
+  nombre            String
+  creditos          Int
+  costo_inscripcion Decimal @db.Decimal(10, 2)
+  costo_mensualidad Decimal @db.Decimal(10, 2)
+
+  grupos Grupo[]
+
+  @@map("materias")
+}
+
+model Grupo {
+  id          Int    @id @default(autoincrement())
+  id_materia  Int
+  id_periodo  Int
+  id_docente  Int
+  codigo      String
+  aula        String
+  cupo_maximo Int
+
+  materia       Materia       @relation(fields: [id_materia], references: [id])
+  periodo       Periodo       @relation(fields: [id_periodo], references: [id])
+  docente       Docente       @relation(fields: [id_docente], references: [id])
+  horarios      Horario[]
+  inscripciones Inscripcion[]
+  tareas        Tarea[]
+
+  @@map("grupos")
+}
+
+model Horario {
+  id          Int       @id @default(autoincrement())
+  id_grupo    Int
+  dia_semana  DiaSemana
+  hora_inicio DateTime  @db.Time
+  hora_fin    DateTime  @db.Time
+
+  grupo Grupo @relation(fields: [id_grupo], references: [id])
+
+  @@map("horarios")
+}
+
+model Matricula {
+  id              Int      @id @default(autoincrement())
+  id_estudiante   Int
+  id_periodo      Int
+  fecha_matricula DateTime @default(now())
+  estado          Boolean  @default(true)
+
+  estudiante    Estudiante    @relation(fields: [id_estudiante], references: [id])
+  periodo       Periodo       @relation(fields: [id_periodo], references: [id])
+  inscripciones Inscripcion[]
+
+  @@unique([id_estudiante, id_periodo])
+  @@map("matriculas")
+}
+
+model Inscripcion {
+  id                Int               @id @default(autoincrement())
+  id_matricula      Int
+  id_grupo          Int
+  fecha_inscripcion DateTime          @default(now())
+  estado            EstadoInscripcion @default(ACTIVA)
+
+  matricula    Matricula    @relation(fields: [id_matricula], references: [id])
+  grupo        Grupo        @relation(fields: [id_grupo], references: [id])
+  obligaciones Obligacion[]
+
+  @@map("inscripciones")
+}
+
+model Obligacion {
+  id                Int                @id @default(autoincrement())
+  id_estudiante     Int
+  id_inscripcion    Int?
+  concepto          ConceptoObligacion
+  descripcion       String
+  monto             Decimal            @db.Decimal(10, 2)
+  fecha_emision     DateTime           @default(now()) @db.Date
+  fecha_vencimiento DateTime           @db.Date
+  estado            EstadoObligacion   @default(PENDIENTE)
+
+  estudiante  Estudiante   @relation(fields: [id_estudiante], references: [id])
+  inscripcion Inscripcion? @relation(fields: [id_inscripcion], references: [id])
+  pago        Pago?
+
+  @@map("obligaciones")
+}
+
+model Pago {
+  id                Int                  @id @default(autoincrement())
+  id_obligacion     Int                  @unique
+  monto             Decimal              @db.Decimal(10, 2)
+  metodo_pago       MetodoPago
+  estado_validacion EstadoValidacionPago @default(PENDIENTE)
+  fecha_pago        DateTime             @default(now())
+  id_validado_por   Int?
+  fecha_validacion  DateTime?
+  referencia        String?
+
+  obligacion   Obligacion @relation(fields: [id_obligacion], references: [id])
+  validado_por Usuario?   @relation(fields: [id_validado_por], references: [id])
+
+  @@map("pagos")
+}
+
+model Tarea {
+  id                Int      @id @default(autoincrement())
+  id_grupo          Int
+  titulo            String
+  instrucciones     String
+  fecha_publicacion DateTime @default(now())
+  fecha_limite      DateTime
+
+  grupo    Grupo     @relation(fields: [id_grupo], references: [id])
+  entregas Entrega[]
+
+  @@map("tareas")
+}
+
+model Entrega {
+  id                 Int       @id @default(autoincrement())
+  id_tarea           Int
+  id_estudiante      Int
+  contenido_texto    String?
+  archivo_url        String?
+  fecha_entrega      DateTime  @default(now())
+  calificacion       Decimal?  @db.Decimal(5, 2)
+  comentario_docente String?
+  fecha_calificacion DateTime?
+
+  tarea      Tarea      @relation(fields: [id_tarea], references: [id])
+  estudiante Estudiante @relation(fields: [id_estudiante], references: [id])
+
+  @@unique([id_tarea, id_estudiante])
+  @@map("entregas")
 }

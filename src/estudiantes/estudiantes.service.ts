@@ -45,14 +45,13 @@ export class EstudiantesService {
 
   async asignarCodigoMatricula(
     id: number,
-    matriculaId: number,
     tx: Prisma.TransactionClient = this.prisma,
   ) {
     const year = new Date().getFullYear();
     return await tx.estudiante.update({
       where: { id },
       data: {
-        codigo_matricula: `EST-${year}-${String(matriculaId).padStart(4, '0')}`,
+        codigo_matricula: `EST-${year}-${String(id).padStart(4, '0')}`,
       },
     });
   }

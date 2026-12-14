@@ -178,17 +178,13 @@ export class PostulantesService {
         );
       }
 
-      const matricula = await this.matriculasService.createPostulante(
+      await this.matriculasService.createPostulante(
         id,
         periodo.id,
         tx,
       );
 
-      await this.estudiantesService.asignarCodigoMatricula(
-        id,
-        matricula.id,
-        tx,
-      );
+      await this.estudiantesService.asignarCodigoMatricula(id, tx);
 
       return await this.usuariosService.aprobarPostulante(
         id,

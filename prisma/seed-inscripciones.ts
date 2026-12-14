@@ -39,6 +39,16 @@ async function main() {
   const password = await bcrypt.hash('pass1234', 10);
 
   // 1. Usuarios
+  const admin = await prisma.usuario.create({
+    data: {
+      rol: Rol.ADMINISTRADOR,
+      email: 'admin@sgaf.com',
+      password,
+      nombre_completo: 'Administrador Prueba',
+      estado_operativo: EstadoUsuario.ACTIVO,
+    },
+  });
+
   const recepcionista = await prisma.usuario.create({
     data: {
       rol: Rol.RECEPCIONISTA,
